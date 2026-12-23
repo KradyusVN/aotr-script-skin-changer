@@ -1,24 +1,33 @@
-# ZeroXVN overnight animation scanner
+# ZeroXVN Overnight Scanner 2.0
 
-Collects cosmetic animation IDs from locally available AOT:R templates and active cosmetic AnimationControllers. Does not collect account names, user IDs, chat, server IDs, or inventory. No server hopping, remote calls, or permission bypass. Stops after 12 hours or F8; saves every 5 seconds when new data exists. Results are not guaranteed if no new cosmetics are loaded.
+Indefinite local cosmetic metadata collection until F8, client exit, or an interruption. No anti-AFK, restriction bypass, gameplay changes, or account metadata uploads.
 
-## Run the scanner
+## Run
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/KradyusVN/aotr-script-skin-changer/main/tools/ZeroXVN_OvernightScanner.lua"))()
 ```
 
-Use Trade Central or another populated AOT:R location. Run once, leave the client open, and look for `[NEW ID]` and `[SAVED]` in the console. Output: `AOTR_Overnight_Animations.json` in your executor workspace. Includes a 44-ID baseline, plus discoveries. Template-only IDs have unverified playback metadata until a playing track is observed. If JSON is corrupt, the scanner preserves it instead of replacing it. Backups use `.bak`.
+Start in a public Trade Central server. Animation tracks are sampled every second, cosmetic animators and joint anchors every five seconds, and template IDs every 30 seconds. Anchors require two consistent observations and use body-relative CFrame (translation and rotation), attachment sizes, joint/rest offsets and model root when observable. Template-only IDs do not establish playback permissions.
 
-## Optional GitHub sync (Windows / PC)
+The scanner attempts a different public server after 120 seconds using Roblox's public server list, excludes full/current/recent servers, and backs off to 240–900 seconds after failures. It uses normal TeleportService and requires an executor-provided queue-on-teleport function to restart in the next server. If unavailable, collection stays local. No authentication cookies or tokens are used. Recent server identifiers exist transiently in local teleport settings only, not in reports. F8 stops and saves; no AFK or disconnect prevention is included.
 
-Install Python 3 and GitHub CLI, sign in to an account with write access to this repository, and download `tools/SyncAnimationIDs.py`.
+Files in executor workspace:
+- AOTR_Overnight_Animations.json (44 existing IDs plus discoveries)
+- AOTR_Overnight_Anchors.json (new observed mounts; created on first discovery)
+- .bak backups
+
+Each database retains its 10,000-record / 4 MB safety limit. Existing invalid files are preserved. A failed save prevents hopping.
+
+## Optional GitHub sync
+
+Install Python 3 and GitHub CLI, download the updated tools/SyncAnimationIDs.py, and authenticate with an account authorized to write to the repository.
 
 ```powershell
 gh auth login
-python SyncAnimationIDs.py "C:\\path\\to\\executor\\workspace\\AOTR_Overnight_Animations.json"
+python SyncAnimationIDs.py "C:\\path\\to\\executor\\workspace"
 ```
 
-Replace the example path with your actual scanner output path. This explicit command publishes cosmetic metadata to the public repository's `data/overnight_animation_ids.json`. It checks for changed local data every 60 seconds, merges by cosmetic name and animation ID, preserves better existing observations, and uses GitHub's blob SHA to avoid overwriting concurrent changes. No token is put in Lua. Keep the terminal open; Ctrl+C stops sync. For one upload, add `--once`. GitHub Pages alone cannot write to the repository.
+The old animation JSON path also works. The program reads both files in the directory and publishes new/improved records to data/overnight_animation_ids.json and data/overnight_anchors.json. It validates only cosmetic metadata, merges duplicates, and checks the remote blob SHA to avoid overwriting concurrent updates. The default sync interval is 60 seconds. Ctrl+C stops syncing. Use --once for one upload.
 
-The standalone scanner is separate from SkinChanger.lua. Newly collected IDs are not automatically activated by the hub. Runtime Roblox and authenticated end-to-end synchronization tests are still needed.
+No GitHub token is included in Lua. GitHub database files are public. Results require review before incorporation into SkinChanger.lua. Roblox runtime and authenticated end-to-end sync remain untested.
