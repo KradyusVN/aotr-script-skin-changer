@@ -1,13 +1,13 @@
--- AOT:R V6.7.1 | local cosmetic visualization only.
+-- AOT:R V6.7.2 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.7.1: passive blade auras plus local attack trails/bursts; other categories preserved.
+-- V6.7.2: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V6.7.1: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V6.7.2: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V6.7.1: independent accessory editors and item-scoped rebuilds; saved visual adjustments across all categories.
+-- V6.7.2: independent accessory editors and item-scoped rebuilds; saved visual adjustments across all categories.
 -- Toji pants foot preservation and earlier visual settings are retained.
 -- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
@@ -658,7 +658,7 @@ function cosmeticFit.ensureFeet(ch,cat,known)
                     r.preservedFoot=true
                 end
             elseif not found then
-                warn("[V6.7.1 Toji] No visible foot mesh available for",name)
+                warn("[V6.7.2 Toji] No visible foot mesh available for",name)
             end
         end
     end
@@ -1229,7 +1229,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.7.1 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.7.2 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -1258,7 +1258,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.7.1] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.7.2] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1444,7 +1444,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.7.1 Original Animation]",r.sourceName,track)
+        warn("[V6.7.2 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1462,7 +1462,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.7.1 Original Animation]",r.sourceName,err)
+        warn("[V6.7.2 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1554,7 +1554,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.7.1 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.7.2 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1579,7 +1579,7 @@ local function buildWings(source,ch,cat,generic)
         else
             adjustment.scale=1
             scaleFailed=true
-            warn("[V6.7.1 Visual fit] Model scale unavailable:",source.Name)
+            warn("[V6.7.2 Visual fit] Model scale unavailable:",source.Name)
         end
     end
     local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
@@ -1642,7 +1642,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.7.1 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.7.2 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -1791,6 +1791,9 @@ function auraAttack.attach(source,handModel,records,emitters,template)
     for _,child in ipairs(trail:GetChildren()) do child:Destroy() end
     trail.Name="Preview_Aura_AttackTrail"
     trail.Enabled=false
+    -- Full distance between attachments: inherited WidthScale could shrink
+    -- a correctly fitted trail to just a fraction of the weapon.
+    trail.WidthScale=NumberSequence.new(1)
     local a0=Instance.new("Attachment",carrier); a0.Name="Preview_SlashStart"
     local a1=Instance.new("Attachment",carrier); a1.Name="Preview_SlashEnd"
     trail.Attachment0=a0; trail.Attachment1=a1
@@ -1805,7 +1808,7 @@ function auraAttack.attach(source,handModel,records,emitters,template)
         end
     end
     trail.Parent=carrier
-    local group={hand=handModel,records=records,carrier=carrier,trail=trail,a0=a0,a1=a1,native=native,baseLifetime=trail.Lifetime,active=false,nextFind=0,lastBurst=-math.huge}
+    local group={hand=handModel,records=records,carrier=carrier,trail=trail,a0=a0,a1=a1,native=native,baseLifetime=trail.Lifetime,active=false,nextFind=0,lastBurst=-math.huge,bladeMap=states.Blades.visualByTarget}
     local s=states.Auras
     s.attackHands=s.attackHands or {}
     table.insert(s.attackHands,group)
@@ -1839,7 +1842,8 @@ end
 function auraAttack.visibleRecord(group)
     local best,score
     for _,r in ipairs(group.records) do
-        if r.visual.Parent and r.target.Parent and r.target.Transparency<.99 then
+        if r.visual.Parent and r.target.Parent and r.target.Transparency<.99
+            and bladeFit.rendered(r.target).Transparency<.99 then
             local size=r.visual.Size
             local length=math.max(size.X,size.Y,size.Z)
             if not best or length>score then best=r; score=length end
@@ -1847,28 +1851,67 @@ function auraAttack.visibleRecord(group)
     end
     return best
 end
--- Keep native attack timing, but fit the trail to the rendered sword.
-function auraAttack.endpoints(group,visible)
-    local native=group.native
-    local displayed=bladeFit.rendered(visible.target)
-    local adj=visible.auraAdjustment
-    local p=visible.visual
-    local a,b
-    if displayed==visible.target and native and native.Parent and native.Attachment0 and native.Attachment1 then
-        a=p.CFrame:PointToWorldSpace(displayed.CFrame:PointToObjectSpace(native.Attachment0.WorldPosition)*adj.scale)
-        b=p.CFrame:PointToWorldSpace(displayed.CFrame:PointToObjectSpace(native.Attachment1.WorldPosition)*adj.scale)
-    else
-        local size=p.Size
-        local axis
-        if size.X>=size.Y and size.X>=size.Z then axis=Vector3.new(size.X*.5,0,0)
-        elseif size.Y>=size.Z then axis=Vector3.new(0,size.Y*.5,0)
-        else axis=Vector3.new(0,0,size.Z*.5) end
-        a=p.CFrame:PointToWorldSpace(-axis)
-        b=p.CFrame:PointToWorldSpace(axis)
-        local h=getPart(group.hand,"Handle")
-        if h then h=bladeFit.rendered(h) end
-        if h and (b-h.Position).Magnitude<(a-h.Position).Magnitude then a,b=b,a end
+-- Native attack timing is independent of the custom trail's geometry.
+-- Fit a single continuous ribbon to the complete displayed weapon on each hand.
+-- Bounds use each rendered part's oriented box, not its original hitbox size.
+function auraAttack.weaponBounds(group,visible)
+    local ref=visible.visual.CFrame
+    local lo=Vector3.new(math.huge,math.huge,math.huge)
+    local hi=Vector3.new(-math.huge,-math.huge,-math.huge)
+    local count=0
+    local function include(cf,size)
+        local localCF=ref:ToObjectSpace(cf)
+        local half=size*.5
+        local x,y,z=localCF.RightVector,localCF.UpVector,localCF.LookVector
+        -- Exact projection of an oriented part box into the reference axes.
+        local radius=Vector3.new(
+            math.abs(x.X)*half.X+math.abs(y.X)*half.Y+math.abs(z.X)*half.Z,
+            math.abs(x.Y)*half.X+math.abs(y.Y)*half.Y+math.abs(z.Y)*half.Z,
+            math.abs(x.Z)*half.X+math.abs(y.Z)*half.Y+math.abs(z.Z)*half.Z)
+        local a,b=localCF.Position-radius,localCF.Position+radius
+        lo=Vector3.new(math.min(lo.X,a.X),math.min(lo.Y,a.Y),math.min(lo.Z,a.Z))
+        hi=Vector3.new(math.max(hi.X,b.X),math.max(hi.Y,b.Y),math.max(hi.Z,b.Z))
+        count+=1
     end
+    for _,r in ipairs(group.records) do
+        if r.target.Parent and r.visual.Parent and r.target.Transparency<.99 then
+            local rendered=bladeFit.rendered(r.target)
+            if rendered.Parent and rendered.Transparency<.99 then
+                -- Carriers are already fitted to the resized/rotated visual parts,
+                -- with independent aura offsets and scale applied this frame.
+                include(r.visual.CFrame,r.visual.Size)
+            end
+        end
+    end
+    if count==0 then return nil end
+    local adj=visible.auraAdjustment
+    local h=getPart(group.hand,"Handle")
+    local grip=nil
+    if h and h.Parent and h.Transparency<.99 then
+        local shown=bladeFit.rendered(h)
+        if shown and shown.Parent and shown.Transparency<.99 then
+            local cf=shown.CFrame*CFrame.new(adj.x,adj.y,adj.z)
+                *CFrame.Angles(math.rad(adj.pitch),math.rad(adj.yaw),math.rad(adj.roll))
+            include(cf,shown.Size*adj.scale)
+            grip=cf.Position
+        end
+    end
+    local center=(lo+hi)*.5
+    local size=hi-lo
+    local axis
+    if size.X>=size.Y and size.X>=size.Z then axis=Vector3.new(size.X*.5,0,0)
+    elseif size.Y>=size.Z then axis=Vector3.new(0,size.Y*.5,0)
+    else axis=Vector3.new(0,0,size.Z*.5) end
+    if axis.Magnitude<.005 then return nil end
+    local a=ref:PointToWorldSpace(center-axis)
+    local b=ref:PointToWorldSpace(center+axis)
+    if grip and (b-grip).Magnitude<(a-grip).Magnitude then a,b=b,a end
+    return a,b
+end
+function auraAttack.endpoints(group,visible)
+    local a,b=auraAttack.weaponBounds(group,visible)
+    if not a or not b then return false end
+    local adj=visible.auraAdjustment
     local mid=(a+b)*.5
     a=mid+(a-mid)*adj.trailSpan
     b=mid+(b-mid)*adj.trailSpan
@@ -1876,6 +1919,7 @@ function auraAttack.endpoints(group,visible)
     group.a1.Position=group.carrier.CFrame:PointToObjectSpace(b)
     local life=math.clamp(group.baseLifetime*adj.trailTime,.02,2)
     if group.trail.Lifetime~=life then group.trail.Lifetime=life end
+    return true
 end
 function auraAttack.scaleSequence(sequence,scale)
     local points={}
@@ -2059,11 +2103,18 @@ function auraAttack.update(now)
             end
             local native=group.native
             local nativeActive=native and native.Parent and native.Enabled==true
-            local active=settings.attackAuraEffects and visible~=nil and (nativeActive or fallback) or false
-            if visible then auraAttack.endpoints(group,visible) end
+            -- A resize, weapon swap or reset creates a new blade-map table.
+            -- Discard old samples rather than stretching a previous-size ribbon.
+            if group.bladeMap~=states.Blades.visualByTarget then
+                group.trail:Clear()
+                group.bladeMap=states.Blades.visualByTarget
+                group.active=false
+            end
+            local fitted=visible~=nil and auraAttack.endpoints(group,visible)
+            local active=settings.attackAuraEffects and fitted and (nativeActive or fallback) or false
             if active and not group.active then auraAttack.burst(group,visible,now) end
             if group.trail.Enabled~=active then group.trail.Enabled=active end
-            if not visible or not settings.attackAuraEffects then
+            if not fitted or not settings.attackAuraEffects then
                 if group.active or not group.cleared then group.trail:Clear(); group.cleared=true end
             else group.cleared=false end
             group.active=active
@@ -2225,7 +2276,7 @@ function cosmeticFit.appendAccessory(ch,item)
             st.hidden[p]=nil
         end
     end
-    if not ok then warn("[V6.7.1 Accessory fit]",item,tostring(built)) end
+    if not ok then warn("[V6.7.2 Accessory fit]",item,tostring(built)) end
     return false,ok and "No compatible parts" or "Model could not be rebuilt"
 end
 function cosmeticFit.accessoryMessage()
@@ -2501,7 +2552,7 @@ if savedPosition then
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=17; title.Active=true
-local sub=text(panel,"TextLabel","V6.7.1 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+local sub=text(panel,"TextLabel","V6.7.2 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
@@ -2571,7 +2622,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.7.1 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.7.2 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -2689,7 +2740,7 @@ function auraFit.controls()
     end
     local fields={{"scale","Aura size"},{"particle","Particle size"},{"rate","Particle density"},{"x","Position X"},{"y","Position Y"},{"z","Position Z"},{"pitch","Rotation X"},{"yaw","Rotation Y"},{"roll","Rotation Z"}}
     if not body then
-        table.insert(fields,{"trailSpan","Attack trail width"})
+        table.insert(fields,{"trailSpan","Attack trail span (1x = full weapon)"})
         table.insert(fields,{"trailTime","Attack trail duration"})
     end
     for _,field in ipairs(fields) do
@@ -3274,7 +3325,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.7.1 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.7.2 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -3363,7 +3414,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.7.1 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.7.2 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -3416,7 +3467,7 @@ gui.Destroying:Connect(function()
     overlay:Destroy()
 end)
 
--- V6.7.1: optional local contributor. No HTTP, uploads, account identifiers,
+-- V6.7.2: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
