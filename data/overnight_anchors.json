@@ -19018,6 +19018,104 @@
     ]
   },
   {
+    "accessory": "Susanoo's Wings",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "Part:RootPart|Part:RootPart",
+    "attachedPart": "RootPart",
+    "cf": [
+      0,
+      -3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      2,
+      1.5200001001358032,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      2,
+      2,
+      1
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      -3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      1.52587890625e-05,
+      -2.999999523162842,
+      7.62939453125e-06,
+      0.9999998211860657,
+      -2.7939677238464355e-09,
+      2.9802322387695312e-08,
+      -2.7939677238464355e-09,
+      0.9999999403953552,
+      -3.725290298461914e-09,
+      2.9802322387695312e-08,
+      -3.725290298461914e-09,
+      1
+    ],
+    "modelRoot": "Part:RootPart|Part:RootPart",
+    "modelRootSize": [
+      2,
+      2,
+      1
+    ]
+  },
+  {
     "accessory": "Three Tailed Beast",
     "category": "Accessories",
     "rig": "R15",
