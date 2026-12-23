@@ -1,32 +1,34 @@
--- ZeroXVN Hub | AOT:R V7.8 | local cosmetic visualization only.
--- V7.8: Toji shirt/attire light arm pieces follow avatar skin tones independently of garment colors.
--- V7.8: smooth native mouse-wheel scrolling with synchronized navigation and touch/scrollbar handoff.
--- V7.8: responsive compact catalog, reversible per-item solid colors and bounded thumbnail cache.
+-- ZeroXVN Hub | AOT:R V7.9 | local cosmetic visualization only.
+-- V7.9: four primary sections, responsive grouped categories and compact settings cards.
+-- V7.9: editable persistent loadout names, legacy migration and separate rename/save actions.
+-- V7.9: Toji shirt/attire light arm pieces follow avatar skin tones independently of garment colors.
+-- V7.9: smooth native mouse-wheel scrolling with synchronized navigation and touch/scrollbar handoff.
+-- V7.9: responsive compact catalog, reversible per-item solid colors and bounded thumbnail cache.
 -- Kazeshini: En proceso; native per-piece blade mounting is unchanged.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V7.8: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
+-- V7.9: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V7.8: 45 embedded animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V7.9: 45 embedded animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V7.8: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
+-- V7.9: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
 -- Body aura volume is calibrated once per root, not recentered on animated poses.
--- V7.8: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
+-- V7.9: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
 -- No native gameplay particles, fog, hitboxes, physics, network state, FPS unlocker or engine flags changed.
--- V7.8: responsive grouped top navigation, global cosmetic search, resizable window and embedded user-supplied launcher icon.
+-- V7.9: responsive grouped top navigation, global cosmetic search, resizable window and embedded user-supplied launcher icon.
 -- Toji pants foot preservation and earlier visual settings are retained.
 -- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
 -- Only authorized/available local models and normal animation loading; no server state edits.
 -- Reuses the V6.0 configuration schema and path intentionally.
 -- Preserves learned anchors and migrates legacy selection keys.
--- Compact distribution; V7.8 removes the startup Assets requirement and supports late-loading compatible AOT:R places.
+-- Compact distribution; V7.9 removes the startup Assets requirement and supports late-loading compatible AOT:R places.
 -- No PlaceId whitelist. Missing local models stay unavailable; no teleport, injection, asset permission bypass or remote requests are added.
--- V7.8: saved per-garment local RGB/hex tint, original-color reset, 3D color preview and optional Customization-menu companion.
+-- V7.9: saved per-garment local RGB/hex tint, original-color reset, 3D color preview and optional Customization-menu companion.
 -- Native menu detection is best-effort; no native inventory entries, preview avatar or purchase/color remotes are modified.
--- V7.8: restore native per-piece blade movement and visibility; hide only successful replacements.
+-- V7.9: restore native per-piece blade movement and visibility; hide only successful replacements.
 -- Per-item accessory/cloak/gear tint keeps texture maps and materials; exact original-color reset.
 -- Black/white UI; movable launcher and FPS widgets with saved positions.
 -- Favorites, equipped filters, cached/debounced catalog, complete visual loadouts and verified saves.
@@ -588,7 +590,68 @@ local legacyCategories={Blades="Espadas",Outfits="Ropa",Shirts="Playeras",Pants=
 local function validSelection(t) local out={} if type(t)=="table" then for _,cat in ipairs(categories) do local value=t[cat] or (legacyCategories[cat] and t[legacyCategories[cat]])
 if cat=="Accessories" then local items=accessoryList(value) if #items>0 then out[cat]=items end elseif type(value)=="string" and #value<=200 then out[cat]=value end end if out.Outfits then
 local shirt=out.Outfits:match("^Shirt / (.+)$") local pants=out.Outfits:match("^Pants / (.+)$") if shirt then out.Shirts=out.Shirts or shirt; out.Outfits=nil end
-if pants then out.Pants=out.Pants or pants; out.Outfits=nil end end if out.Shirts or out.Pants then out.Outfits=nil end end return out end local initialSelection={} if canPersist then
+if pants then out.Pants=out.Pants or pants; out.Outfits=nil end end if out.Shirts or out.Pants then out.Outfits=nil end end return out end
+
+-- A profile name is metadata. It never changes the saved selection or visual tables.
+function session.cleanProfileName(value)
+ if type(value)~="string" or not utf8.len(value) then return nil end
+ local out={} local used=0 local pendingSpace=false
+ for _,point in utf8.codes(value) do
+  local whitespace=point<=32 or (point>=127 and point<=160) or point==0x1680
+   or (point>=0x2000 and point<=0x200B) or (point>=0x2028 and point<=0x202F)
+   or point==0x205F or (point>=0x2066 and point<=0x2069) or point==0x3000 or point==0xFEFF
+  if whitespace then
+   pendingSpace=used>0
+  else
+   if used>=40 or (pendingSpace and used+1>=40) then break end
+   if pendingSpace then out[#out+1]=" "; used+=1; pendingSpace=false end
+   out[#out+1]=utf8.char(point); used+=1
+  end
+ end
+ return used>0 and table.concat(out) or nil
+end
+function session.profileLabel(item,slot)
+ return session.cleanProfileName(type(item)=="table" and item.name) or "Conjunto "..tostring(slot)
+end
+function session.profileSaved(item)
+ -- A named empty slot has no selected table; a deliberately saved empty look has {}.
+ return type(item)=="table" and type(item.selected)=="table"
+end
+function session.cleanProfiles(input)
+ local out={}
+ if type(input)~="table" then return out end
+ for i=1,3 do
+  local key=tostring(i) local item=input[key]
+  if type(item)=="table" then
+   local row={name=session.profileLabel(item,i)}
+   if session.profileSaved(item) then
+    row.selected=validSelection(item.selected)
+    row.anchor=table.find(anchors,item.anchor) and item.anchor or "Auto"
+    row.visual=session.cleanLook(item.visual)
+   end
+   out[key]=row
+  end
+ end
+ return out
+end
+function session.renameProfile(key,value)
+ local name=session.cleanProfileName(value)
+ if not name or not table.find({"1","2","3"},key) then return nil end
+ local item=profiles[key]
+ if type(item)~="table" then item={}; profiles[key]=item end
+ item.name=name
+ return name
+end
+function session.profileCounts(item)
+ local items,groups=0,0
+ if session.profileSaved(item) then for _,cat in ipairs(categories) do
+  local value=item.selected[cat]
+  local count=cat=="Accessories" and #accessoryList(value) or (type(value)=="string" and #value>0 and 1 or 0)
+  if count>0 then items+=count; groups+=1 end
+ end end
+ return items,groups
+end
+local initialSelection={} if canPersist then
 local data=session.loadConfig() if data then session.widgetPositions=session.cleanWidgetPositions(data.widgetPositions) if type(data.settings)=="table" then
 for k,v in pairs(settings) do if type(data.settings[k])=="boolean" then settings[k]=data.settings[k] end end end performance.load(data.performance) cosmeticFit.loadColors(data.clothingColors); cosmeticFit.loadColorModes(data.colorModes)
 if data.version~=6.0 and data.version~=5.9 then settings.previewBeforeEquip=false end
@@ -605,8 +668,7 @@ if type(name)=="string" and #name<=200 and type(v)=="table" then auraFit.adjustm
 if type(data.cosmeticAdjustments)=="table" then for cat,row in pairs(data.cosmeticAdjustments) do if cosmeticFit.supported[cat] and type(row)=="table" then local out={} for name,v in pairs(row) do
 if type(name)=="string" and #name<=200 and type(v)=="table" then out[name]=cosmeticFit.sanitize(v) end end cosmeticFit.adjustments[cat]=out end end end if type(data.wingPresets)=="table" then
 for name,mode in pairs(data.wingPresets) do if presetWings[name] and presetOffsets[mode] then wingPresets[name]=mode end end end if table.find(anchors,data.anchor) then accessoryAnchor=data.anchor end
-if type(data.profiles)=="table" then for i=1,3 do local item=data.profiles[tostring(i)]
-if type(item)=="table" then profiles[tostring(i)]={selected=validSelection(item.selected),anchor=table.find(anchors,item.anchor) and item.anchor or "Auto",visual=session.cleanLook(item.visual)} end end end
+profiles=session.cleanProfiles(data.profiles)
 if type(data.position)=="table" and type(data.position.x)=="number" and type(data.position.y)=="number" and data.position.x==data.position.x and data.position.y==data.position.y
 and math.abs(data.position.x)<100000 and math.abs(data.position.y)<100000 then savedPosition=data.position end
 if type(data.windowSize)=="table" and type(data.windowSize.w)=="number" and type(data.windowSize.h)=="number" and session.finite(data.windowSize.w) and session.finite(data.windowSize.h) then
@@ -772,7 +834,7 @@ if not found then for _,m in ipairs(ch:GetChildren()) do if (m:IsA("Model") or m
 if cosmeticFit.footSide(p,m)==name and visible(p) then found=true; break end end end if found then break end end end local mesh=foot:FindFirstChildOfClass("SpecialMesh")
 local actualMesh=(foot:IsA("MeshPart") and foot.MeshId~="") or (mesh and mesh.MeshType==Enum.MeshType.FileMesh and mesh.MeshId~="") if not found and actualMesh then local v=cleanClone(foot) if v then
 v.Name="Preview_Preserved_"..name v.Transparency=0; v.LocalTransparencyModifier=0 addRecord(cat,v,foot,CFrame.new(),false,0) local r=states[cat].records[#states[cat].records] r.keepUnadjusted=true
-r.preservedFoot=true end elseif not found then warn("[V7.8 Toji] No visible foot mesh available for",name) end end end end
+r.preservedFoot=true end elseif not found then warn("[V7.9 Toji] No visible foot mesh available for",name) end end end end
 local function hideOutfit(ch,covered,cat,keepFeet) local known={} for clothingCat in pairs(clothingCats) do for _,entry in pairs(catalog(clothingCat)) do known[normalized(entry.object.Name)]=true end
 end for _,m in ipairs(ch:GetChildren()) do if m:IsA("Model") and known[normalized(m.Name)] then for _,g in ipairs(m:GetChildren()) do
 if covered[g.Name] and (g:IsA("Model") or g:IsA("Folder") or g:IsA("BasePart")) then for _,p in ipairs(parts(g)) do if not (keepFeet and cosmeticFit.footSide(p,m)) then hide(cat,p) end end end end end
@@ -1078,7 +1140,7 @@ if target and target:IsDescendantOf(ch) then local cf=target.CFrame:ToObjectSpac
 local last=accessoryRig.samples[root] if last and last.target==target and last.key==key and not last.locked and accessoryRig.sameFrame(last.cf,cf) then local old=anchorMemory[key]
 local value={body=target.Name,root=accessoryRig.rootKey(source,sourceRoot),cf={cf:GetComponents()},size={target.Size.X,target.Size.Y,target.Size.Z}}
 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
-anchorMemory[key]=value changed=true print("[V7.8 AutoCapture]",source.Name,target.Name,"Observed transform recorded") end if validAnchor(value) then
+anchorMemory[key]=value changed=true print("[V7.9 AutoCapture]",source.Name,target.Name,"Observed transform recorded") end if validAnchor(value) then
 accessoryRig.samples[root]={target=target,key=key,cf=cf,locked=true} end end local current=accessoryRig.samples[root]
 if not current or not current.locked or current.target~=target or current.key~=key then accessoryRig.samples[root]={target=target,key=key,cf=cf} end end end end end end end return changed end
 accessoryRig.dbAnimations={} accessoryRig.dbMounts={} accessoryRig.mountIndex={}
@@ -1139,9 +1201,9 @@ function accessoryRig.startOriginal(r) if r.track or r.clipAttempted or not acce
 local observed=accessoryRig.animationData(r.sourceName) if observed then candidate=Instance.new("Animation") candidate.Name="ObservedOriginalAnimation" candidate.AnimationId=observed.id
 candidate.Parent=r.visual end if not candidate then r.mode=reason; return end r.originalAnimationId=candidate.AnimationId
 local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end) if not ok or not track then r.mode="Static: original clip unavailable"
-warn("[V7.8 Original Animation]",r.sourceName,track) return end local played,err=pcall(function() if observed then track.Looped=observed.looped~=false if type(observed.priority)=="string" then
+warn("[V7.9 Original Animation]",r.sourceName,track) return end local played,err=pcall(function() if observed then track.Looped=observed.looped~=false if type(observed.priority)=="string" then
 local valid,p=pcall(function() return Enum.AnimationPriority[observed.priority] end) if valid and p then track.Priority=p end end track:Play(.15,1,observed.speed) else track:Play(.15) end end)
-if not played then pcall(function() track:Destroy() end) r.mode="Static: original clip could not play" warn("[V7.8 Original Animation]",r.sourceName,err) return end
+if not played then pcall(function() track:Destroy() end) r.mode="Static: original clip could not play" warn("[V7.9 Original Animation]",r.sourceName,err) return end
 r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading" end
 local function buildWings(source,ch,cat,generic) local torso=ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
 local originalRoot=generic and accessoryRig.root(source) or (findWingRoot(source) or getPart(source)) if not torso or not originalRoot then return false end
@@ -1166,10 +1228,10 @@ local function visit(start,owner) if seen[start] then return end seen[start]=tru
 local extras,extraByRoot={},{} if not preset then for _,p in ipairs(parts(source)) do local m=observed[p] if m and p~=originalRoot then
 local copy=accessoryRig.uniquePart(cloned,nil,accessoryRig.rootKey(source,p)) if copy and not seen[copy] then local extra={root=copy,target=m.target,offset=m.offset}
 table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy) elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-warn("[V7.8 Mount] Connected component has another body attachment",source.Name,p.Name) end end end end for _,p in ipairs(allParts) do if not seen[p] then local w=Instance.new("Weld")
+warn("[V7.9 Mount] Connected component has another body attachment",source.Name,p.Name) end end end end for _,p in ipairs(allParts) do if not seen[p] then local w=Instance.new("Weld")
 w.Name="PreviewInternalWeld"; w.Part0=root; w.Part1=p w.C0=relative[p]; w.Parent=root visit(p,root) end end local fitName=states[cat].buildItem or source.Name
 local adjustment=cosmeticFit.get(cat,fitName) model.PrimaryPart=root local scaleFailed=false if adjustment.scale~=1 then local ok=pcall(function() model:ScaleTo(model:GetScale()*adjustment.scale) end)
-if ok then relative=wingRestFrames(model,root) else adjustment.scale=1 scaleFailed=true warn("[V7.8 Visual fit] Model scale unavailable:",source.Name) end end
+if ok then relative=wingRestFrames(model,root) else adjustment.scale=1 scaleFailed=true warn("[V7.9 Visual fit] Model scale unavailable:",source.Name) end end
 local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
 local world=wingWorld(torso,r) for _,p in ipairs(allParts) do local extra=extraByRoot[component[p]]
 if extra then p.CFrame=extra.target.CFrame*cosmeticFit.transform(extra.offset,adjustment)*relative[extra.root]:Inverse()*relative[p] else p.CFrame=world*relative[p] end end
@@ -1182,7 +1244,7 @@ if obj:IsA("Bone") or obj:IsA("Motor6D") then table.insert(r.restJoints,{joint=o
 destKeys[key]=obj end end for key,obj in pairs(destKeys) do local match=not duplicate[key] and referenceJoints[key] if match then table.insert(r.posePairs,{dst=obj,src=match}) end end
 if not accessoryRig.animated(r) then r.mode="Static: animation disabled" elseif #r.posePairs>0 and #r.posePairs==#r.restJoints then r.mode="Observed original pose" else accessoryRig.startOriginal(r)
 end if r.isWing and settings.replaceWings then for _,obj in ipairs(ch:GetChildren()) do if (obj:IsA("Model") or obj:IsA("Accessory")) and isWings(obj.Name) then
-for _,p in ipairs(parts(obj)) do hide(cat,p) end end end end print("[V7.8 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs) return true end
+for _,p in ipairs(parts(obj)) do hide(cat,p) end end end end print("[V7.9 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs) return true end
 local function buildAccessory(source,ch,cat) if cat=="Accessories" and isWings(source.Name) then return buildWings(source,ch,cat) end if cat=="Accessories" or cat=="Cloaks" then
 local animated=accessoryRig.animationData(source.Name) or accessoryRig.isTail(source.Name) or source:FindFirstChildWhichIsA("Bone",true)
 or source:FindFirstChildWhichIsA("Motor6D",true) or source:FindFirstChildWhichIsA("AnimationController",true) local sourceRoot=accessoryRig.root(source)
@@ -1324,7 +1386,7 @@ local previousItem=st.buildItem st.buildItem=item local ok,built=pcall(function(
 cosmeticFit.finish("Accessories",item,first) return true end) st.buildItem=previousItem if ok and built then return true,first end for i=#st.records,first,-1 do
 cosmeticFit.destroyRecord(st.records[i]) table.remove(st.records,i) end for _,obj in ipairs(overlay:GetChildren()) do if not previousChildren[obj] then obj:Destroy() end end
 for p in pairs(st.hidden) do if not previousHidden[p] then local h=hiddenOwners[p] if h then h.owners.Accessories=nil if next(h.owners)==nil then
-if p.Parent then p.LocalTransparencyModifier=h.original end hiddenOwners[p]=nil end end st.hidden[p]=nil end end if not ok then warn("[V7.8 Accessory fit]",item,tostring(built)) end
+if p.Parent then p.LocalTransparencyModifier=h.original end hiddenOwners[p]=nil end end st.hidden[p]=nil end end if not ok then warn("[V7.9 Accessory fit]",item,tostring(built)) end
 return false,ok and "No compatible parts" or "Model could not be rebuilt" end
 function cosmeticFit.accessoryMessage() local st=states.Accessories local built={} for _,r in ipairs(st.records) do if r.fitName and r.visual.Parent then built[r.fitName]=true end end local count=0
 for _ in pairs(built) do count+=1 end local failed=0 for _ in pairs(st.itemErrors or {}) do failed+=1 end
@@ -1476,6 +1538,10 @@ o.BackgroundTransparency=bg and 0 or 1 if bg then o.BackgroundColor3=bg; round(o
 local panel=frame(gui,UDim2.fromOffset(24,24),UDim2.fromOffset(740,560),C.bg) panel.Active=true; round(panel,14) local stroke=C.outline(panel); stroke.Thickness=1.5
 local scale=Instance.new("UIScale",panel) local windowUI={ minW=560,minH=460, w=savedSize and savedSize.w or 800,h=savedSize and savedSize.h or 620,
 x=savedPosition and savedPosition.x or 24,y=savedPosition and savedPosition.y or 28, maximized=false,lastCategory="Accessories",searchAll=true,mainButtons={},filter="All",filterButtons={},searchEpoch=0 }
+windowUI.categoryLabels={Blades="Espadas",Auras="Auras",ODM="Equipo ODM",Canisters="Depósitos",Outfits="Atuendos",Shirts="Camisas",Pants="Pantalones",Cloaks="Capas",Accessories="Accesorios"}
+windowUI.categoryGroups={{label="EQUIPO",items={"Blades","Auras","ODM","Canisters"}},{label="ROPA",items={"Outfits","Shirts","Pants","Cloaks"}},{label="COMPLEMENTOS",items={"Accessories"}}}
+windowUI.pageLabels={Home="Inicio",General="Preferencias",Catalog="Catálogo",["Wings & Clothing"]="Ropa y alas",Accessories="Accesorios",["Blade Auras"]="Auras de espadas",Loadouts="Conjuntos",Diagnostics="Diagnóstico",Contribute="Contribuciones"}
+windowUI.drawerOpen=false; windowUI.settingsGroups={}
 function windowUI.viewport() local v=gui.AbsoluteSize if v.X>0 and v.Y>0 then return v end local camera=workspace.CurrentCamera return camera and camera.ViewportSize or Vector2.new(1024,768) end
 windowUI.widgets={}
 -- Widgets use ScreenGui-local offsets. Input deltas need no top-bar correction;
@@ -1573,27 +1639,34 @@ end
 local function fit() local v=windowUI.viewport() local availW,availH=math.max(1,v.X-16),math.max(1,v.Y-16) local factor=math.min(1,availW/windowUI.minW,availH/windowUI.minH) scale.Scale=factor
 local w,h=math.clamp(windowUI.w,windowUI.minW,math.max(windowUI.minW,availW/factor)), math.clamp(windowUI.h,windowUI.minH,math.max(windowUI.minH,availH/factor)) local x,y if windowUI.maximized then
 w,h=availW/factor,availH/factor; x,y=8,8 else x=math.clamp(windowUI.x,8,math.max(8,v.X-w*factor-8)) y=math.clamp(windowUI.y,8,math.max(8,v.Y-h*factor-8)) end panel.Size=UDim2.fromOffset(w,h)
-panel.Position=UDim2.fromOffset(x,y) windowUI.layoutWidgets() end
+panel.Position=UDim2.fromOffset(x,y) windowUI.layoutWidgets() if windowUI.layout then windowUI.layout() end end
 function windowUI.saveBounds() if not windowUI.maximized then savedPosition={x=windowUI.x,y=windowUI.y} savedSize={w=windowUI.w,h=windowUI.h} end saveConfig(false) end fit()
 local title=text(panel,"TextLabel","ZeroXVN Hub",UDim2.fromOffset(14,5),UDim2.new(1,-138,0,29))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=19; title.Font=Enum.Font.GothamBold; title.Active=true
-local sub=text(panel,"TextLabel","V7.8  |  J: open / minimize",UDim2.fromOffset(15,32),UDim2.new(1,-144,0,17),C.muted) sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
+local sub=text(panel,"TextLabel","V7.9  |  J: abrir / minimizar",UDim2.fromOffset(15,32),UDim2.new(1,-144,0,17),C.muted) sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-109,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-37,0,10),UDim2.fromOffset(30,30),C.text,C.remove)
 windowUI.maximize=text(panel,"TextButton","[]",UDim2.new(1,-73,0,10),UDim2.fromOffset(30,30),C.text,C.equip) minimize.TextSize=20; close.TextSize=17; windowUI.maximize.TextSize=15
-windowUI.mainBar=frame(panel,UDim2.fromOffset(12,54),UDim2.new(1,-24,0,38),C.panel) round(windowUI.mainBar,8); C.outline(windowUI.mainBar) windowUI.categoryBar=Instance.new("ScrollingFrame",panel)
-windowUI.categoryBar.Position=UDim2.fromOffset(12,99) windowUI.categoryBar.Size=UDim2.new(1,-24,0,37) windowUI.categoryBar.BackgroundColor3=C.panel; windowUI.categoryBar.BorderSizePixel=0
-windowUI.categoryBar.ScrollingDirection=Enum.ScrollingDirection.X windowUI.categoryBar.ScrollBarThickness=3; windowUI.categoryBar.ScrollBarImageColor3=C.muted
-windowUI.categoryBar.CanvasSize=UDim2.new(); windowUI.categoryBar.AutomaticCanvasSize=Enum.AutomaticSize.X round(windowUI.categoryBar,7) do local row=Instance.new("UIListLayout",windowUI.categoryBar)
-row.FillDirection=Enum.FillDirection.Horizontal; row.SortOrder=Enum.SortOrder.LayoutOrder row.Padding=UDim.new(0,5); row.VerticalAlignment=Enum.VerticalAlignment.Center
-local pad=Instance.new("UIPadding",windowUI.categoryBar) pad.PaddingLeft=UDim.new(0,4); pad.PaddingRight=UDim.new(0,4) end
-local search=text(panel,"TextBox","",UDim2.fromOffset(12,143),UDim2.new(1,-144,0,34),C.text,C.tile)
-search.PlaceholderText="Search all cosmetics..."; search.PlaceholderColor3=C.muted; search.ClearTextOnFocus=false search.TextXAlignment=Enum.TextXAlignment.Left
+windowUI.mainBar=frame(panel,UDim2.fromOffset(12,54),UDim2.new(1,-24,0,38),C.panel) round(windowUI.mainBar,8); C.outline(windowUI.mainBar)
+windowUI.categoryBar=Instance.new("ScrollingFrame",panel)
+windowUI.categoryBar.Name="CategoryNavigation"; windowUI.categoryBar.Position=UDim2.fromOffset(12,100); windowUI.categoryBar.Size=UDim2.fromOffset(164,360)
+windowUI.categoryBar.BackgroundColor3=C.panel; windowUI.categoryBar.BorderSizePixel=0; windowUI.categoryBar.Visible=false; windowUI.categoryBar.Active=true
+windowUI.categoryBar.ScrollingDirection=Enum.ScrollingDirection.Y; windowUI.categoryBar.ScrollBarThickness=3; windowUI.categoryBar.ScrollBarImageColor3=C.muted
+windowUI.categoryBar.CanvasSize=UDim2.new(); windowUI.categoryBar.AutomaticCanvasSize=Enum.AutomaticSize.Y; windowUI.categoryBar.ZIndex=8
+round(windowUI.categoryBar,8); C.outline(windowUI.categoryBar)
+do local row=Instance.new("UIListLayout",windowUI.categoryBar)
+ row.FillDirection=Enum.FillDirection.Vertical; row.SortOrder=Enum.SortOrder.LayoutOrder; row.Padding=UDim.new(0,4)
+ local pad=Instance.new("UIPadding",windowUI.categoryBar)
+ pad.PaddingTop=UDim.new(0,7); pad.PaddingBottom=UDim.new(0,7); pad.PaddingLeft=UDim.new(0,6); pad.PaddingRight=UDim.new(0,6)
+end
+windowUI.categoryToggle=text(panel,"TextButton","Accesorios  v",UDim2.fromOffset(12,100),UDim2.fromOffset(144,32),C.text,C.tile); windowUI.categoryToggle.TextSize=12
+local search=text(panel,"TextBox","",UDim2.fromOffset(162,100),UDim2.new(1,-286,0,32),C.text,C.tile)
+search.PlaceholderText="Buscar cosméticos..."; search.PlaceholderColor3=C.muted; search.ClearTextOnFocus=false search.TextXAlignment=Enum.TextXAlignment.Left
 do local pad=Instance.new("UIPadding",search); pad.PaddingLeft=UDim.new(0,10); pad.PaddingRight=UDim.new(0,8) end
-windowUI.searchScope=text(panel,"TextButton","All categories",UDim2.new(1,-126,0,143),UDim2.fromOffset(114,34),C.text,C.button) windowUI.searchScope.TextSize=12
-windowUI.filterBar=frame(panel,UDim2.fromOffset(12,183),UDim2.new(1,-24,0,28),C.bg)
-local info=text(panel,"TextLabel","",UDim2.fromOffset(14,215),UDim2.new(1,-28,0,20),C.muted) info.TextXAlignment=Enum.TextXAlignment.Left; info.TextSize=12
-local anchorButton=text(panel,"TextButton","Anchor: Auto",UDim2.fromOffset(12,239),UDim2.new(1,-24,0,27),C.text,C.tile) anchorButton.Visible=false local list=Instance.new("ScrollingFrame",panel)
+windowUI.searchScope=text(panel,"TextButton","Todo",UDim2.new(1,-118,0,100),UDim2.fromOffset(106,32),C.text,C.button) windowUI.searchScope.TextSize=12
+windowUI.filterBar=frame(panel,UDim2.fromOffset(12,138),UDim2.new(1,-24,0,28),C.bg)
+local info=text(panel,"TextLabel","",UDim2.fromOffset(14,171),UDim2.new(1,-28,0,20),C.muted) info.TextXAlignment=Enum.TextXAlignment.Left; info.TextSize=12; info.TextTruncate=Enum.TextTruncate.AtEnd
+local anchorButton=text(panel,"TextButton","Anclaje: Auto",UDim2.fromOffset(12,195),UDim2.new(1,-24,0,26),C.text,C.tile) anchorButton.Visible=false local list=Instance.new("ScrollingFrame",panel)
 list.Position=UDim2.fromOffset(12,207); list.Size=UDim2.new(1,-24,1,-295) list.BackgroundTransparency=1; list.BorderSizePixel=0; list.ScrollBarThickness=6; list.ScrollBarImageColor3=C.muted
 list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.None; list.ScrollingDirection=Enum.ScrollingDirection.Y; list.Active=true
 windowUI.listContent=frame(list,UDim2.new(),UDim2.new(1,0,0,0),C.bg)
@@ -1628,7 +1701,7 @@ end
 function windowUI.scroll.wheel(input)
  local s=windowUI.scroll
  if input.UserInputType==Enum.UserInputType.MouseWheel and input.Position.Z~=0
-  and panel.Visible and not windowUI.previewOpen and s.focused and not s.manual then
+  and panel.Visible and not windowUI.previewOpen and not windowUI.drawerOpen and s.focused and not s.manual then
   s.wheelUntil=os.clock()+.16
  end
 end
@@ -1637,7 +1710,7 @@ function windowUI.scroll.jump(y)
  windowUI.scroll.stop(false)
 end
 function windowUI.scroll.onScrollbar(input)
- if input.UserInputType~=Enum.UserInputType.MouseButton1 or not panel.Visible or windowUI.previewOpen
+ if input.UserInputType~=Enum.UserInputType.MouseButton1 or not panel.Visible or windowUI.previewOpen or windowUI.drawerOpen
   or windowUI.scroll.maximum()<=0 then return false end
  local p=input.Position local a=list.AbsolutePosition local size=list.AbsoluteSize
  local width=math.max(6,list.ScrollBarThickness*scale.Scale)
@@ -1645,7 +1718,7 @@ function windowUI.scroll.onScrollbar(input)
 end
 function windowUI.scroll.update(dt)
  local s=windowUI.scroll
- if not panel.Visible or windowUI.previewOpen or not s.focused then
+ if not panel.Visible or windowUI.previewOpen or windowUI.drawerOpen or not s.focused then
   if s.moving then s.stop(false) end
   return
  end
@@ -1720,8 +1793,8 @@ end)
 connect(UIS.WindowFocused,function() windowUI.scroll.focused=true end)
 
 local status=text(panel,"TextLabel","",UDim2.new(0,14,1,-86),UDim2.new(1,-28,0,37),C.muted) status.TextWrapped=true; status.TextSize=12; status.TextXAlignment=Enum.TextXAlignment.Left
-local resetTab=text(panel,"TextButton","Reset category",UDim2.new(0,12,1,-43),UDim2.new(.5,-32,0,32),C.text,C.tile)
-local resetAll=text(panel,"TextButton","Reset all",UDim2.new(.5,-12,1,-43),UDim2.new(.5,-36,0,32),C.text,C.accent)
+local resetTab=text(panel,"TextButton","Quitar categoría",UDim2.new(0,12,1,-43),UDim2.new(.5,-32,0,32),C.text,C.tile)
+local resetAll=text(panel,"TextButton","Quitar todo",UDim2.new(.5,-12,1,-43),UDim2.new(.5,-36,0,32),C.text,C.accent)
 windowUI.resize=text(panel,"TextButton","↘",UDim2.new(1,-38,1,-43),UDim2.fromOffset(28,32),C.text,C.button) windowUI.resize.TextSize=20; windowUI.resize.Active=true
 windowUI.launcher=Instance.new("ImageButton",gui) windowUI.launcher.Name="MinimizedHubIcon" windowUI.launcher.Size=UDim2.fromOffset(68,68) windowUI.launcher.Position=UDim2.new(0,14,.5,-34)
 windowUI.launcher.BackgroundColor3=C.bg windowUI.launcher.BorderSizePixel=0; windowUI.launcher.ScaleType=Enum.ScaleType.Fit
@@ -1736,7 +1809,7 @@ local a,b,c,d=lookup[encoded:byte(i)],lookup[encoded:byte(i+1)],lookup[encoded:b
 output[#output+1]=string.char(math.floor(n/65536)%256) if c then output[#output+1]=string.char(math.floor(n/256)%256) end if d then output[#output+1]=string.char(n%256) end end end
 local png=table.concat(output) if #png~=2186 then return false end local ok,path=pcall(function() local file="AOTR_HubIcon_v7_0.png" writefile(file,png) return asset(file) end)
 if ok and type(path)=="string" and path~="" then windowUI.launcher.Image=path windowUI.launcherFallback.Visible=false return true end return false end local iconOK,iconLoaded=pcall(windowUI.loadIcon)
-if not iconOK or not iconLoaded then warn("[V7.8 UI] Custom image unavailable; using K launcher. J still works.") end
+if not iconOK or not iconLoaded then warn("[V7.9 UI] Custom image unavailable; using K launcher. J still works.") end
 performance.hud=text(gui,"TextLabel","FPS: --",UDim2.new(1,-126,0,12),UDim2.fromOffset(112,28),C.text,C.button) performance.hud.Visible=performance.options.hud
 performance.hud.Font=Enum.Font.GothamBold performance.hud.TextSize=14
 windowUI.attachWidget("launcher",windowUI.launcher); windowUI.attachWidget("fps",performance.hud); windowUI.layoutWidgets()
@@ -1744,14 +1817,18 @@ windowUI.launcherFallback.ZIndex=11
 connect(UIS.InputChanged,function(input) windowUI.moveWidget(input,false) end)
 connect(UIS.InputEnded,windowUI.finishWidget)
 connect(UIS.WindowFocusReleased,function() windowUI.finishWidget(nil) end)
-local tab="Accessories" local settingsTab="Settings & Misc" local performanceTab="FPS & Weather" local buttons={}
+local tab="Accessories" local settingsTab="Settings & Misc" local performanceTab="FPS & Weather" local buttons={} local settingsPage="Home"
 local closePreview local cursorState=nil
-local function setVisible(visible) if windowUI.scroll then windowUI.scroll.stop(true) end windowUI.finishWidget(nil) panel.Visible=visible windowUI.launcher.Visible=not closed close.Modal=visible if visible then fit()
+local function setVisible(visible) if windowUI.scroll then windowUI.scroll.stop(true) end if windowUI.setCategoryDrawer then windowUI.setCategoryDrawer(false) end windowUI.finishWidget(nil) panel.Visible=visible windowUI.launcher.Visible=not closed close.Modal=visible if visible then fit()
 local editor=cosmeticFit.colorUI if editor.panel then editor.open=false; editor.manual=false; editor.panel.Visible=false; editor.dock.Visible=false end
 if not cursorState then cursorState={icon=UIS.MouseIconEnabled,behavior=UIS.MouseBehavior} end UIS.MouseIconEnabled=true UIS.MouseBehavior=Enum.MouseBehavior.Default
 if windowUI.refreshCatalog then windowUI.refreshCatalog(true) end else
 search:ReleaseFocus(); if closePreview then closePreview() end if cursorState then UIS.MouseIconEnabled=cursorState.icon
 if UIS.MouseBehavior==Enum.MouseBehavior.Default then UIS.MouseBehavior=cursorState.behavior end cursorState=nil end end end
+function windowUI.activeSection()
+ if tab==settingsTab then return settingsPage=="Loadouts" and "Loadouts" or settingsTab end
+ return tab==performanceTab and performanceTab or "Cosmetics"
+end
 local function updateStatus() local message if tab==settingsTab then message=storageStatus elseif tab==performanceTab then
 message=string.format("FPS: %d | %s | Sky: %s",performance.fps,performance.options.time,performance.options.sky) if performance.failures>0 then message=message.." | Some effects unavailable" end
 else message=states[tab].message end if tab=="Accessories" or tab=="Cloaks" then local original,static,loading=0,0,0 for _,r in ipairs(states[tab].records) do if r.wingRig then
@@ -1759,10 +1836,12 @@ if r.mode=="Original clip" or r.mode=="Observed original pose" then original+=1 
 message=message..string.format(" | Original: %d / Static: %d / Loading: %d",original,static,loading) end end
 if tab=="Blades" and catalogState.inProgress(tab,states.Blades.selected) then message=message.." | Kazeshini: En proceso" end
 status.Text=message for cat,b in pairs(buttons) do
-b.Text=(states[cat] and states[cat].selected and "* " or "  ")..cat C.surface(b,cat==tab and C.accent or C.tile) local outline=b:FindFirstChildOfClass("UIStroke")
-if outline then outline.Color=cat==tab and C.muted or C.edge end end local section=(tab==performanceTab or tab==settingsTab) and tab or "Cosmetics" for key,b in pairs(windowUI.mainButtons) do
+b.Text=(states[cat] and states[cat].selected and "* " or "")..(windowUI.categoryLabels[cat] or cat) C.surface(b,cat==tab and C.accent or C.tile) local outline=b:FindFirstChildOfClass("UIStroke")
+if outline then outline.Color=cat==tab and C.muted or C.edge end end
+windowUI.categoryToggle.Text=(windowUI.categoryLabels[tab] or "Categorías")..(windowUI.drawerOpen and "  ^" or "  v")
+local section=windowUI.activeSection() for key,b in pairs(windowUI.mainButtons) do
 C.surface(b,key==section and C.accent or C.tile) local outline=b:FindFirstChildOfClass("UIStroke") if outline then outline.Color=key==section and C.muted or C.edge end end end local refresh
-local settingsPage="Home" local catalogSignature=nil
+local catalogSignature=nil
 local function signature(cat)
  local function categorySignature(c)
   local items,entries=names(c) local out={}
@@ -1778,7 +1857,7 @@ local function signature(cat)
  if windowUI.searchAll and (search.Text~="" or windowUI.filter~="All") then local all={} for _,c in ipairs(categories) do all[#all+1]=c.."\n"..categorySignature(c) end
  return rootState..table.concat(all,"\n") end return rootState..categorySignature(cat)
 end
-local function diagnostic() print("===== ZeroXVN Hub V7.8 DIAGNOSTIC =====") print("PlaceId",game.PlaceId) print("Embedded overnight animation IDs: 45; embedded non-blade mount candidates: 350")
+local function diagnostic() print("===== ZeroXVN Hub V7.9 DIAGNOSTIC =====") print("PlaceId",game.PlaceId) print("Embedded overnight animation IDs: 45; embedded non-blade mount candidates: 350")
 for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end for key,value in pairs(anchorMemory) do print("  LEARNED ANCHOR",key,value.body,table.unpack(value.cf)) end
 for _,cat in ipairs(categories) do local entries,roots=catalog(cat) local count=0; for _ in pairs(entries) do count+=1 end print(cat,"MODELS",count,"STATUS",states[cat].message)
 if #roots==0 then print("  No folders found") end for _,root in ipairs(roots) do print("  FOLDER",root:GetFullName(),"CHILDREN",#root:GetChildren()) local classes={}
@@ -1794,6 +1873,106 @@ if r.wingRig then print("  ACCESSORY",r.sourceName,"ANCHOR",r.target.Name,"METHO
 end print("===== END DIAGNOSTIC =====") end
 local function control(label,callback,color) local b=text(windowUI.listContent,"TextButton",label,UDim2.new(),UDim2.new(1,-7,0,32),C.text,color or C.tile)
 b.LayoutOrder=#windowUI.listContent:GetChildren(); b.TextWrapped=true; b.TextSize=13 b.Activated:Connect(callback) end
+-- Layout changes move existing containers. Catalog cards and their scroll
+-- position survive a resize; only a deliberate page/filter change rebuilds them.
+function windowUI.layoutMetrics(width,height,isCatalog,hasAnchor)
+ local wide=isCatalog and width>=960
+ local left=wide and 188 or 12
+ local contentWidth=width-left-12
+ local listTop=isCatalog and (hasAnchor and 226 or 195) or 128
+ local searchLeft=left+(wide and 0 or 150)
+ return {wide=wide,left=left,contentWidth=contentWidth,listTop=listTop,listHeight=math.max(1,height-listTop-88),
+  searchLeft=searchLeft,searchWidth=width-searchLeft-124,
+  sidebarTop=wide and 100 or 138,sidebarWidth=wide and 164 or 188,sidebarHeight=math.max(96,height-(wide and 188 or 226))}
+end
+function windowUI.layoutSettingsCards(width)
+ local usable=math.max(1,width-7)
+ local columns=usable>=680 and 2 or 1
+ local cardWidth=math.floor((usable-(columns-1)*8)/columns)
+ for _,group in ipairs(windowUI.settingsGroups) do
+  if group.frame.Parent then
+   local rows=math.ceil(#group.cards/columns)
+   group.frame.Size=UDim2.new(1,-7,0,22+rows*72+math.max(0,rows-1)*8)
+   for index,card in ipairs(group.cards) do
+    local column=(index-1)%columns; local row=math.floor((index-1)/columns)
+    card.Position=UDim2.fromOffset(column*(cardWidth+8),22+row*80)
+    card.Size=UDim2.fromOffset(cardWidth,72)
+   end
+  end
+ end
+end
+function windowUI.layout()
+ local width,height=panel.Size.X.Offset,panel.Size.Y.Offset
+ local isCatalog=tab~=settingsTab and tab~=performanceTab
+ local metrics=windowUI.layoutMetrics(width,height,isCatalog,anchorButton.Visible)
+ if metrics.wide or not isCatalog or (windowUI.layoutWidth and (width~=windowUI.layoutWidth or height~=windowUI.layoutHeight)) then
+  windowUI.drawerOpen=false
+ end
+ windowUI.layoutWidth=width; windowUI.layoutHeight=height; windowUI.wideNavigation=metrics.wide
+ windowUI.categoryToggle.Visible=isCatalog and not metrics.wide
+ windowUI.categoryToggle.Text=(windowUI.categoryLabels[tab] or "Categorías")..(windowUI.drawerOpen and "  ^" or "  v")
+ C.surface(windowUI.categoryToggle,windowUI.drawerOpen and C.accent or C.tile)
+ windowUI.categoryBar.Visible=isCatalog and (metrics.wide or windowUI.drawerOpen)
+ windowUI.categoryBar.Position=UDim2.fromOffset(12,metrics.sidebarTop)
+ windowUI.categoryBar.Size=UDim2.fromOffset(metrics.sidebarWidth,metrics.sidebarHeight)
+ -- Only the drawer receives native wheel input while it covers the catalog.
+ -- No full-screen hit target remains to intercept input when the drawer closes.
+ list.ScrollingEnabled=not windowUI.drawerOpen
+ search.Visible=isCatalog; windowUI.searchScope.Visible=isCatalog; windowUI.filterBar.Visible=isCatalog
+ search.Position=UDim2.fromOffset(metrics.searchLeft,100); search.Size=UDim2.fromOffset(metrics.searchWidth,32)
+ windowUI.searchScope.Position=UDim2.fromOffset(width-118,100)
+ windowUI.filterBar.Position=UDim2.fromOffset(metrics.left,138); windowUI.filterBar.Size=UDim2.fromOffset(metrics.contentWidth,28)
+ info.Position=UDim2.fromOffset(metrics.left+2,isCatalog and 171 or 102); info.Size=UDim2.fromOffset(metrics.contentWidth-4,20)
+ anchorButton.Position=UDim2.fromOffset(metrics.left,195); anchorButton.Size=UDim2.fromOffset(metrics.contentWidth,26)
+ list.Position=UDim2.fromOffset(metrics.left,metrics.listTop); list.Size=UDim2.fromOffset(metrics.contentWidth,metrics.listHeight)
+ resetTab.Visible=isCatalog
+ resetAll.Position=isCatalog and UDim2.new(.5,-12,1,-43) or UDim2.new(0,12,1,-43)
+ resetAll.Size=isCatalog and UDim2.new(.5,-36,0,32) or UDim2.new(1,-62,0,32)
+ windowUI.layoutSettingsCards(metrics.contentWidth)
+end
+function windowUI.setCategoryDrawer(open)
+ local allowed=tab~=settingsTab and tab~=performanceTab and panel.Visible and not windowUI.previewOpen and panel.Size.X.Offset<960
+ local nextOpen=open and allowed or false
+ if windowUI.drawerOpen~=nextOpen then windowUI.scroll.stop(true) end
+ windowUI.drawerOpen=nextOpen
+ windowUI.layout()
+end
+function windowUI.dismissCategoryDrawer(input)
+ if not windowUI.drawerOpen then return end
+ local kind=input.UserInputType
+ if kind~=Enum.UserInputType.MouseButton1 and kind~=Enum.UserInputType.Touch then return end
+ local function contains(object)
+  local point,origin,size=input.Position,object.AbsolutePosition,object.AbsoluteSize
+  return point.X>=origin.X and point.X<=origin.X+size.X and point.Y>=origin.Y and point.Y<=origin.Y+size.Y
+ end
+ if not contains(windowUI.categoryBar) and not contains(windowUI.categoryToggle) then windowUI.setCategoryDrawer(false) end
+end
+function windowUI.settingsHome()
+ local sections={
+  {title="USO DIARIO",pages={{"General","Guardado automático y comportamiento del menú."},{"Catalog","Valores, orden y confirmación al equipar."}}},
+  {title="APARIENCIA Y ANIMACIÓN",pages={{"Wings & Clothing","Escala, alas y ajustes de la ropa."},{"Accessories","Animaciones y anclajes aprendidos."},{"Blade Auras","Partículas y efectos durante los ataques."}}},
+  {title="HERRAMIENTAS AVANZADAS",pages={{"Diagnostics","Actualizar el catálogo y consultar detalles."},{"Contribute","Recopilar datos locales de forma opcional."}}},
+ }
+ for _,section in ipairs(sections) do
+  local container=frame(windowUI.listContent,UDim2.new(),UDim2.new(1,-7,0,22),C.bg)
+  container.BackgroundTransparency=1; container.LayoutOrder=#windowUI.listContent:GetChildren()
+  local heading=text(container,"TextLabel",section.title,UDim2.new(),UDim2.new(1,0,0,18),C.muted)
+  heading.TextSize=11; heading.Font=Enum.Font.GothamBold; heading.TextXAlignment=Enum.TextXAlignment.Left
+  local group={frame=container,cards={}}; table.insert(windowUI.settingsGroups,group)
+  for _,entry in ipairs(section.pages) do
+   local page=entry[1]
+   local card=text(container,"TextButton","",UDim2.new(),UDim2.fromOffset(300,72),C.text,C.tile)
+   local name=text(card,"TextLabel",windowUI.pageLabels[page] or page,UDim2.fromOffset(12,8),UDim2.new(1,-42,0,21),C.text)
+   name.Font=Enum.Font.GothamBold; name.TextSize=14; name.TextXAlignment=Enum.TextXAlignment.Left
+   local detail=text(card,"TextLabel",entry[2],UDim2.fromOffset(12,31),UDim2.new(1,-42,0,33),C.muted)
+   detail.TextSize=11; detail.TextWrapped=true; detail.TextXAlignment=Enum.TextXAlignment.Left; detail.TextYAlignment=Enum.TextYAlignment.Top
+   local arrow=text(card,"TextLabel",">",UDim2.new(1,-28,0,22),UDim2.fromOffset(18,25),C.muted); arrow.TextSize=18
+   table.insert(group.cards,card)
+   card.Activated:Connect(function() settingsPage=page; windowUI.scroll.jump(0); refresh() end)
+  end
+ end
+ windowUI.layout()
+end
 -- Companion editor owns all of its UI and preview instances. It never alters
 -- the game's catalog, native avatar preview or customization callbacks.
 function cosmeticFit.currentColors()
@@ -1960,6 +2139,7 @@ end
 function cosmeticFit.openColorEditor(cat,manual,name)
  local u=cosmeticFit.colorUI
  if not u.panel or #cosmeticFit.currentColors()==0 then return end
+ if windowUI.setCategoryDrawer then windowUI.setCategoryDrawer(false) end
  if cat and cosmeticFit.colorSupported[cat] then
   name=name or (cat=="Accessories" and (cosmeticFit.focus.Accessories or accessoryList(states.Accessories.selected)[1]) or states[cat].selected)
   if cosmeticFit.colorSelected(cat,name) then u.cat=cat; u.name=name end
@@ -2137,6 +2317,7 @@ if index then table.remove(selected,index) else table.insert(selected,name) end 
 if ok and settings.autoHide then setVisible(false) end end
 local function openPreview(cat,name) closePreview() search:ReleaseFocus() local entry=sourceFor(cat,name) if not entry then states[cat].message="Model unavailable"; updateStatus(); return end
 windowUI.scroll.stop(true); windowUI.previewOpen=true
+windowUI.setCategoryDrawer(false)
 local modal=frame(panel,UDim2.new(),UDim2.fromScale(1,1),C.bg) previewModal=modal; modal.ZIndex=20; modal.Active=true; round(modal,14)
 local function label(kind,value,pos,size,color,bg) local o=text(modal,kind,value,pos,size,color,bg); o.ZIndex=21; return o end
 local heading=label("TextLabel",name,UDim2.fromOffset(18,8),UDim2.new(1,-36,0,54),C.text) heading.TextWrapped=true; heading.TextSize=18; heading.Font=Enum.Font.GothamBold
@@ -2352,7 +2533,7 @@ local function catalogRow(cat,name,group)
  indexed[name]=item; windowUI.catalogGrid.byCategory[cat]=indexed
 end
 local function updateThumbnails()
- if not panel.Visible or tab==settingsTab or tab==performanceTab or performance.options.thumbnails then return end
+ if not panel.Visible or windowUI.drawerOpen or tab==settingsTab or tab==performanceTab or performance.options.thumbnails then return end
  local grid=windowUI.catalogGrid
  local now=os.clock()
  if now<grid.nextTick then return end
@@ -2402,33 +2583,106 @@ local function updateThumbnails()
   end
  end
 end
+-- Compact full-width cards keep name-only edits separate from capturing a new look.
+function windowUI.loadoutCards()
+ if windowUI.loadoutNotice then
+  local note=text(windowUI.listContent,"TextLabel",windowUI.loadoutNotice,UDim2.new(),UDim2.new(1,-7,0,42),C.muted)
+  note.Name="LoadoutNotice"; note.LayoutOrder=#windowUI.listContent:GetChildren(); note.TextSize=12
+  note.RichText=false; note.TextWrapped=true; note.TextTruncate=Enum.TextTruncate.AtEnd; note.TextXAlignment=Enum.TextXAlignment.Left
+ end
+ for i=1,3 do
+  local key=tostring(i) local item=profiles[key] local occupied=session.profileSaved(item)
+  local card=frame(windowUI.listContent,UDim2.new(),UDim2.new(1,-7,0,136),C.panel)
+  card.Name="LoadoutSlot"..key; card.LayoutOrder=#windowUI.listContent:GetChildren(); round(card,8); C.outline(card)
+  local slot=text(card,"TextLabel",string.format("ESPACIO %02d",i),UDim2.fromOffset(12,10),UDim2.fromOffset(96,16),C.muted)
+  slot.TextXAlignment=Enum.TextXAlignment.Left; slot.TextSize=11; slot.RichText=false
+  local count,groups=session.profileCounts(item)
+  local description=occupied and (count>0 and ("Guardado · "..count.." elemento"..(count==1 and "" or "s").." · "..groups.." categoría"..(groups==1 and "" or "s")) or "Guardado · sin cosméticos") or "Vacío · guarda tu selección actual"
+  local summary=text(card,"TextLabel",description,UDim2.fromOffset(114,10),UDim2.new(1,-126,0,16),C.muted)
+  summary.Name="LoadoutSummary"; summary.TextSize=11; summary.TextXAlignment=Enum.TextXAlignment.Right; summary.TextTruncate=Enum.TextTruncate.AtEnd; summary.RichText=false
+  local nameBox=text(card,"TextBox",session.profileLabel(item,i),UDim2.fromOffset(12,34),UDim2.new(1,-150,0,32),C.text,C.button)
+  nameBox.Name="LoadoutName"; nameBox.ClearTextOnFocus=false; nameBox.MultiLine=false; nameBox.RichText=false
+  nameBox.PlaceholderText="Nombre del conjunto"; nameBox.PlaceholderColor3=C.muted; nameBox.TextXAlignment=Enum.TextXAlignment.Left; nameBox.TextSize=13
+  nameBox.TextWrapped=false; nameBox.TextTruncate=Enum.TextTruncate.AtEnd
+  local padding=Instance.new("UIPadding",nameBox); padding.PaddingLeft=UDim.new(0,9); padding.PaddingRight=UDim.new(0,9)
+  local rename=text(card,"TextButton","Renombrar",UDim2.new(1,-130,0,34),UDim2.fromOffset(118,32),C.text,C.tile)
+  rename.Name="RenameLoadout"; rename.TextSize=12
+  local hint=text(card,"TextLabel","Hasta 40 caracteres · Enter o Renombrar",UDim2.fromOffset(12,112),UDim2.new(1,-24,0,16),C.muted)
+  hint.Name="LoadoutHint"; hint.TextSize=11; hint.TextXAlignment=Enum.TextXAlignment.Left; hint.TextTruncate=Enum.TextTruncate.AtEnd; hint.RichText=false
+  local function visibleName()
+   local name=session.cleanProfileName(nameBox.Text)
+   if not name then hint.Text="Escribe un nombre válido de 1 a 40 caracteres." end
+   return name
+  end
+  local function persist(message)
+   local saved=saveConfig(true)
+   windowUI.loadoutNotice=saved and message or ("Cambio disponible solo en esta sesión. "..storageStatus)
+   refresh()
+  end
+  local function renameOnly()
+   local name=visibleName(); if not name then return end
+   session.renameProfile(key,name)
+   persist("Nombre actualizado: "..name)
+  end
+  rename.Activated:Connect(renameOnly)
+  nameBox.FocusLost:Connect(function(enterPressed) if enterPressed then renameOnly() end end)
+  local actions=frame(card,UDim2.fromOffset(12,76),UDim2.new(1,-24,0,30),C.panel); actions.BackgroundTransparency=1
+  local save=text(actions,"TextButton",occupied and "Actualizar" or "Guardar conjunto",UDim2.new(),UDim2.new(1/3,-4,1,0),C.text,C.accent)
+  save.Name="SaveLoadout"; save.TextSize=12
+  save.Activated:Connect(function()
+   local name=visibleName(); if not name then return end
+   profiles[key]={name=name,selected=snapshot(),anchor=accessoryAnchor,visual=session.captureLook()}
+   persist("Conjunto guardado: "..name)
+  end)
+  local load=text(actions,"TextButton","Cargar",UDim2.new(1/3,2,0,0),UDim2.new(1/3,-4,1,0),C.text,C.tile)
+  load.Name="LoadLoadout"; load.TextSize=12; load.Active=occupied; load.Selectable=occupied; load.AutoButtonColor=occupied; load.TextTransparency=occupied and 0 or .55
+  load.Activated:Connect(function()
+   local saved=profiles[key]; if not session.profileSaved(saved) then return end
+   if type(saved.visual)=="table" then session.applyLook(saved.visual) end
+   loadSelection(saved.selected,saved.anchor)
+   local queued=saveConfig(false)
+   local message="Conjunto cargado: "..session.profileLabel(saved,i)
+   if not queued and settings.autoSave then message=message..". "..storageStatus end
+   windowUI.loadoutNotice=message; refresh()
+   if settings.autoHide then setVisible(false) end
+  end)
+  local remove=text(actions,"TextButton","Eliminar",UDim2.new(2/3,4,0,0),UDim2.new(1/3,-4,1,0),C.text,C.tile)
+  remove.Name="DeleteLoadout"; remove.TextSize=12; remove.Active=item~=nil; remove.Selectable=item~=nil; remove.AutoButtonColor=item~=nil; remove.TextTransparency=item and 0 or .55
+  remove.Activated:Connect(function()
+   if profiles[key]==nil then return end
+   local name=session.profileLabel(profiles[key],i); profiles[key]=nil
+   persist("Conjunto eliminado: "..name)
+  end)
+ end
+end
 refresh=function()
  windowUI.scroll.stop(true); windowUI.scroll.queueMeasure()
+ windowUI.drawerOpen=false; table.clear(windowUI.settingsGroups)
  windowUI.searchEpoch+=1; table.clear(thumbnailQueue)
  table.clear(windowUI.catalogGrid.groups); table.clear(windowUI.catalogGrid.resident); table.clear(windowUI.catalogGrid.wanted)
  table.clear(windowUI.catalogGrid.byCategory)
  windowUI.catalogGrid.nextTick=0
 for _,o in ipairs(windowUI.listContent:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end local misc=tab==settingsTab or tab==performanceTab if not misc then windowUI.lastCategory=tab end
-windowUI.categoryBar.Visible=not misc search.Visible=not misc; windowUI.searchScope.Visible=not misc; resetTab.Visible=not misc
-windowUI.filterBar.Visible=not misc
 for key,button in pairs(windowUI.filterButtons) do
  C.surface(button,windowUI.filter==key and C.accent or C.tile)
- if key=="Sort" then button.Text=settings.sortByValue and "Sort: value" or "Sort: A-Z" end
+ if key=="Sort" then button.Text=settings.sortByValue and "Orden: valor" or "Orden: A-Z" end
 end
-search.PlaceholderText=windowUI.searchAll and "Search all cosmetics..." or ("Search "..tab.."...") windowUI.searchScope.Text=windowUI.searchAll and "All categories" or "This category"
-anchorButton.Visible=not misc and tab=="Accessories" and search.Text=="" and windowUI.filter=="All" local listTop=misc and 129 or (anchorButton.Visible and 272 or 239) list.Position=UDim2.fromOffset(12,listTop)
-list.Size=UDim2.new(1,-24,1,-(listTop+88)) info.Position=UDim2.fromOffset(14,misc and 100 or 215)
-resetAll.Text=tab==performanceTab and "Reset cosmetics only" or (misc and "Reset cosmetics" or "Reset all") windowUI.resize.Visible=not windowUI.maximized if tab==performanceTab then
-info.Text="FPS Boost / Local Weather" performance.controls() updateStatus(); return end if misc then info.Text="Settings / "..settingsPage
-local pages={"Contribute","General","Catalog","Wings & Clothing","Accessories","Blade Auras","Loadouts","Diagnostics"} if settingsPage~="Home" then
-control("< All sections",function() settingsPage="Home"; windowUI.scroll.jump(0); refresh() end,C.accent) else for _,page in ipairs(pages) do
-control(page,function() settingsPage=page; windowUI.scroll.jump(0); refresh() end) end updateStatus(); return end
-local groups={General={{"autoSave","Auto Save"},{"autoHide","Auto-hide after equip"},{"hideOnStart","Hide on startup"},{"clothingColorDock","Cosmetic colors in Customization"}},
-Catalog={{"sortByValue","Sort by value"},{"showValues","Show values"},{"extraValues","Community estimates"},{"previewBeforeEquip","Confirm before equipping"}},
-["Wings & Clothing"]={{"animateWings","Animate wings"},{"replaceWings","Hide original wings"}},
-Accessories={{"animateAccessories","Animate accessories and tails"},{"liveWingRoot","Follow observed anchor"},{"autoCapture","Learn equipped anchors"}},
-["Blade Auras"]={{"attackAuraEffects","Attack trail & particles"},{"attackAuraFallback","Animation / click fallback"},{"hideOriginalBladeAura","Hide original blade aura"}}}
-for _,entry in ipairs(groups[settingsPage] or {}) do local k,label=entry[1],entry[2] control(label..": "..(settings[k] and "ON" or "OFF"),function() settings[k]=not settings[k]
+search.PlaceholderText=windowUI.searchAll and "Buscar en todo el catálogo..." or ("Buscar en "..(windowUI.categoryLabels[tab] or tab).."...")
+windowUI.searchScope.Text=windowUI.searchAll and "Todas" or "Esta categoría"
+anchorButton.Visible=not misc and tab=="Accessories" and search.Text=="" and windowUI.filter=="All"
+windowUI.layout()
+resetAll.Text=misc and "Quitar todos los cosméticos" or "Quitar todo"; windowUI.resize.Visible=not windowUI.maximized
+if tab==performanceTab then info.Text="Rendimiento  /  FPS y ambiente local"; performance.controls(); updateStatus(); return end
+if misc then
+ info.Text=settingsPage=="Loadouts" and "Conjuntos  /  Guarda y recupera tus apariencias" or ("Ajustes  /  "..(windowUI.pageLabels[settingsPage] or settingsPage))
+ if settingsPage=="Home" then windowUI.settingsHome(); updateStatus(); return
+ elseif settingsPage~="Loadouts" then control("< Volver a ajustes",function() settingsPage="Home"; windowUI.scroll.jump(0); refresh() end,C.accent) end
+local groups={General={{"autoSave","Guardado automático"},{"autoHide","Ocultar menú al equipar"},{"hideOnStart","Iniciar con el menú oculto"},{"clothingColorDock","Colores en la personalización"}},
+Catalog={{"sortByValue","Ordenar por valor"},{"showValues","Mostrar valores"},{"extraValues","Estimaciones de la comunidad"},{"previewBeforeEquip","Confirmar antes de equipar"}},
+["Wings & Clothing"]={{"animateWings","Animar alas"},{"replaceWings","Ocultar alas originales"}},
+Accessories={{"animateAccessories","Animar accesorios y colas"},{"liveWingRoot","Seguir el anclaje observado"},{"autoCapture","Aprender anclajes equipados"}},
+["Blade Auras"]={{"attackAuraEffects","Estelas y partículas de ataque"},{"attackAuraFallback","Respaldo de animación / clic"},{"hideOriginalBladeAura","Ocultar aura original de la espada"}}}
+for _,entry in ipairs(groups[settingsPage] or {}) do local k,label=entry[1],entry[2] control(label..": "..(settings[k] and "Activado" or "Desactivado"),function() settings[k]=not settings[k]
 if k=="hideOriginalBladeAura" or k=="attackAuraEffects" then auraFit.restoreOriginal() end
 if k=="replaceWings" or k=="animateWings" or k=="animateAccessories" or k=="liveWingRoot" or k=="autoCapture" then
 for _,cat in ipairs({"Accessories","Cloaks"}) do if states[cat].selected then apply(cat,states[cat].selected) end end end saveConfig(true); refresh() end,settings[k] and C.accent or C.tile) end
@@ -2450,9 +2704,9 @@ if settingsPage=="Accessories" then control("Animation policy: original only",fu
 if r.wingRig then control(r.sourceName.." | "..r.mode,function() diagnostic() end) end end end local learned=0; for _ in pairs(anchorMemory) do learned+=1 end
 control("Learned anchors: "..learned,function() diagnostic() end) control("Clear learned anchors",function() table.clear(anchorMemory); table.clear(accessoryRig.samples)
 for _,cat in ipairs({"Accessories","Cloaks"}) do if states[cat].selected then apply(cat,states[cat].selected) end end saveConfig(true); refresh() end) end if settingsPage=="General" then
-control("Save settings now",function() saveConfig(true); refresh() end)
+control("Guardar ajustes ahora",function() saveConfig(true); refresh() end)
 if session.configBlocked then
- control("Back up preserved file and resume saving",function() session.recoverConfig(); refresh() end,C.accent)
+ control("Respaldar el archivo conservado y reanudar el guardado",function() session.recoverConfig(); refresh() end,C.accent)
 end end if settingsPage=="Contribute" then
 local function note(value,height) local label=text(windowUI.listContent,"TextLabel",value,UDim2.new(),UDim2.new(1,-7,0,height),C.muted) label.LayoutOrder=#windowUI.listContent:GetChildren() label.TextWrapped=true; label.TextSize=12
 end note("Optional: scan visible, recognized cosmetic models and active animation IDs. Local reports only; no names, account IDs, chat or server IDs. No automatic upload.",70)
@@ -2463,11 +2717,7 @@ note("Files: AOTR_Contribution_Animations.json and AOTR_Contribution_Anchors.jso
 control("Copy public contribution page URL",function() local url="https://github.com/KradyusVN/aotr-script-skin-changer/issues/new" if type(setclipboard)=="function" then
 local ok=pcall(setclipboard,url) storageStatus=ok and "URL copied. Review reports before sharing." or "URL printed to console" if not ok then print(url) end
 else print(url); storageStatus="URL printed to console" end updateStatus() end) end if settingsPage=="Diagnostics" then
-control("Refresh catalog / diagnostics",function() diagnostic(); storageStatus="Diagnostics printed to console"; refresh() end) end if settingsPage=="Loadouts" then for i=1,3 do local key=tostring(i)
-control("Save look "..key..(profiles[key] and " (replace saved look)" or " (empty)"),function() profiles[key]={selected=snapshot(),anchor=accessoryAnchor,visual=session.captureLook()}; saveConfig(true); refresh() end)
-control("Load loadout "..key..(profiles[key] and "" or " (empty)"),function() local p=profiles[key]
-if p then if type(p.visual)=="table" then session.applyLook(p.visual) end loadSelection(p.selected,p.anchor); saveConfig(false); refresh(); if settings.autoHide then setVisible(false) end end end)
-if profiles[key] then control("Delete loadout "..key,function() profiles[key]=nil; saveConfig(true); refresh() end) end end end if settingsPage=="Catalog" then
+control("Refresh catalog / diagnostics",function() diagnostic(); storageStatus="Diagnostics printed to console"; refresh() end) end if settingsPage=="Loadouts" then windowUI.loadoutCards() end if settingsPage=="Catalog" then
 control("Source: AoTR Hub (partial)",function() storageStatus="Hub snapshot: Dec 22, 2026; board marked 12/08"; updateStatus() end)
 control("Additional source: Game.Guide",function() storageStatus="Unofficial estimates: Dec 21, 2026"; updateStatus() end) end updateStatus(); return end
 local q=search.Text:match("^%s*(.-)%s*$") or ""
@@ -2490,7 +2740,7 @@ for _,category in ipairs(sections) do
   if included and catalogState.matches(category,name,q) then
    if not group then
     if global then
-     local heading=text(windowUI.listContent,"TextLabel",category,UDim2.new(),UDim2.new(1,-7,0,22),C.muted)
+     local heading=text(windowUI.listContent,"TextLabel",windowUI.categoryLabels[category] or category,UDim2.new(),UDim2.new(1,-7,0,22),C.muted)
      heading.Font=Enum.Font.GothamBold; heading.TextXAlignment=Enum.TextXAlignment.Left
      heading.LayoutOrder=#windowUI.listContent:GetChildren()
     end
@@ -2501,46 +2751,91 @@ for _,category in ipairs(sections) do
  end
 end
 windowUI.catalogGrid.reflow()
-info.Text=string.format("%d / %d models | %d equipped | %s",shown,total,equipped,global and "All categories" or tab)
+info.Text=string.format("%d / %d modelos  |  %d equipados  |  %s",shown,total,equipped,global and "Todas las categorías" or (windowUI.categoryLabels[tab] or tab))
 if not RS:FindFirstChild("Assets") then
- info.Text="Waiting for compatible cosmetic assets"
- control("Models are still loading. Open FPS & Weather",function() tab=performanceTab; refresh() end)
+ info.Text="Esperando cosméticos compatibles..."
+ control("Los modelos siguen cargando. Abrir Rendimiento",function() windowUI.openSection(performanceTab) end)
 elseif total==0 then
- control("No compatible models here | Refresh catalog",function() catalogState.invalidate(); states[tab].message="Waiting for available models"; refresh() end)
+ control("Sin modelos compatibles aquí  |  Actualizar catálogo",function() catalogState.invalidate(); states[tab].message="Esperando modelos disponibles"; refresh() end)
 elseif shown==0 then
- local label=windowUI.filter=="Favorites" and "No favorites here | Use the star on a model" or (windowUI.filter=="Equipped" and "Nothing equipped here" or "No matching models")
- control(label.." | Show all",function() windowUI.filter="All"; search.Text=""; windowUI.scroll.jump(0); refresh() end)
+ local label=windowUI.filter=="Favorites" and "Sin favoritos aquí: marca la estrella de un modelo" or (windowUI.filter=="Equipped" and "No hay cosméticos equipados aquí" or "No se encontraron modelos")
+ control(label.."  |  Ver todos",function() windowUI.filter="All"; search.Text=""; windowUI.scroll.jump(0); refresh() end)
 end
-anchorButton.Text="Anchor: "..accessoryAnchor.." | accessories can be combined"
+anchorButton.Text="Anclaje: "..accessoryAnchor.."  |  Puedes combinar accesorios"
 updateStatus()
 end
 do
+ local labels={All="Todos",Favorites="Favoritos",Equipped="Equipados",Sort="Orden: A-Z",Refresh="Actualizar"}
  for i,key in ipairs({"All","Favorites","Equipped","Sort","Refresh"}) do
-  local button=text(windowUI.filterBar,"TextButton",key,UDim2.new((i-1)/5,2,0,0),UDim2.new(1/5,-4,1,0),C.text,C.tile)
+  local button=text(windowUI.filterBar,"TextButton",labels[key],UDim2.new((i-1)/5,2,0,0),UDim2.new(1/5,-4,1,0),C.text,C.tile)
   button.TextSize=11; windowUI.filterButtons[key]=button
   button.Activated:Connect(function()
    if key=="Sort" then settings.sortByValue=not settings.sortByValue; saveConfig(false)
-   elseif key=="Refresh" then catalogState.invalidate(); states[tab].message="Catalog refreshed"
+   elseif key=="Refresh" then catalogState.invalidate(); states[tab].message="Catálogo actualizado"
    else windowUI.filter=key end
    windowUI.scroll.jump(0); refresh()
   end)
  end
 end
 local tabs=table.clone(categories)
-local function updateTabs() local activeVisible=false local first=nil for _,cat in ipairs(tabs) do local available=cat=="Accessories" or #names(cat)>0 or states[cat].selected~=nil local button=buttons[cat] if button then
-button.Visible=available if available then first=first or cat if cat==tab then activeVisible=true end end end end if tab~=settingsTab and tab~=performanceTab and not activeVisible and first then
-tab=first; windowUI.lastCategory=first search.Text=""; windowUI.scroll.jump(0) return true end return false end
+local function updateTabs()
+ local activeVisible=false local first=nil
+ for _,cat in ipairs(tabs) do
+  local available=cat=="Accessories" or #names(cat)>0 or states[cat].selected~=nil
+  local button=buttons[cat]
+  if button then button.Visible=available; if available then first=first or cat; if cat==tab then activeVisible=true end end end
+ end
+ for _,group in ipairs(windowUI.categoryGroups or {}) do
+  local visible=false
+  for _,cat in ipairs(group.items) do if buttons[cat] and buttons[cat].Visible then visible=true; break end end
+  if group.heading then group.heading.Visible=visible end
+ end
+ if tab~=settingsTab and tab~=performanceTab and not activeVisible and first then
+  tab=first; windowUI.lastCategory=first; search.Text=""; windowUI.scroll.jump(0); return true
+ end
+ return false
+end
 function windowUI.refreshCatalog(reopened)
  if not panel.Visible then return end
  if reopened then performance.menuDue(true,os.clock(),true) end
  if updateTabs() or (tab~=settingsTab and tab~=performanceTab and signature(tab)~=catalogSignature) then refresh() else updateStatus() end
 end
+function windowUI.openSection(key)
+ windowUI.setCategoryDrawer(false)
+ if key=="Loadouts" then tab=settingsTab; settingsPage="Loadouts"
+ elseif key==settingsTab then tab=settingsTab; settingsPage="Home"
+ elseif key==performanceTab then tab=performanceTab
+ else tab=windowUI.lastCategory end
+ updateTabs(); search.Text=""; windowUI.scroll.jump(0); refresh()
+end
+windowUI.categoryOrders={}
+for index,group in ipairs(windowUI.categoryGroups or {}) do
+ local heading=text(windowUI.categoryBar,"TextLabel",group.label,UDim2.new(),UDim2.new(1,-16,0,20),C.muted)
+ heading.LayoutOrder=index*20; heading.TextXAlignment=Enum.TextXAlignment.Left; heading.TextSize=10; heading.Font=Enum.Font.GothamBold; heading.ZIndex=9
+ group.heading=heading
+ for order,category in ipairs(group.items) do windowUI.categoryOrders[category]=index*20+order end
+end
 for i,cat in ipairs(tabs) do local category=cat
-local width=(#cat>8) and 108 or 84 local b=text(windowUI.categoryBar,"TextButton",cat,UDim2.new(),UDim2.fromOffset(width,30),C.text,C.tile) b.LayoutOrder=i; b.TextSize=13; b.TextWrapped=true
-buttons[cat]=b b.Activated:Connect(function() tab=category; windowUI.lastCategory=category search.Text=""; windowUI.scroll.jump(0); refresh() end) end do
-local main={{"Cosmetics","Cosmetics"},{"FPS & Weather",performanceTab},{"Settings",settingsTab}} for i,entry in ipairs(main) do local key=entry[2]
-local b=text(windowUI.mainBar,"TextButton",entry[1],UDim2.new((i-1)/3,4,0,3),UDim2.new(1/3,-8,0,32),C.text,C.tile) b.TextSize=14; b.TextWrapped=true windowUI.mainButtons[key]=b
-b.Activated:Connect(function() tab=key=="Cosmetics" and windowUI.lastCategory or key updateTabs() search.Text=""; windowUI.scroll.jump(0); refresh() end) end end updateTabs()
+ local b=text(windowUI.categoryBar,"TextButton",windowUI.categoryLabels[cat] or cat,UDim2.new(),UDim2.new(1,-16,0,30),C.text,C.tile)
+ b.LayoutOrder=windowUI.categoryOrders[cat] or 100+i; b.TextSize=12; b.TextXAlignment=Enum.TextXAlignment.Left; b.ZIndex=9
+ local padding=Instance.new("UIPadding",b); padding.PaddingLeft=UDim.new(0,8); padding.PaddingRight=UDim.new(0,4)
+ buttons[cat]=b
+ b.Activated:Connect(function()
+  windowUI.setCategoryDrawer(false); tab=category; windowUI.lastCategory=category; search.Text=""; windowUI.scroll.jump(0); refresh()
+ end)
+end
+do
+ local main={{"Cosméticos","Cosmetics"},{"Conjuntos","Loadouts"},{"Rendimiento",performanceTab},{"Ajustes",settingsTab}}
+ for i,entry in ipairs(main) do
+  local key=entry[2]
+  local b=text(windowUI.mainBar,"TextButton",entry[1],UDim2.new((i-1)/4,4,0,3),UDim2.new(1/4,-8,0,32),C.text,C.tile)
+  b.TextSize=14; b.TextWrapped=true; windowUI.mainButtons[key]=b
+  b.Activated:Connect(function() windowUI.openSection(key) end)
+ end
+end
+windowUI.categoryToggle.Activated:Connect(function() windowUI.setCategoryDrawer(not windowUI.drawerOpen) end)
+connect(UIS.InputBegan,windowUI.dismissCategoryDrawer)
+updateTabs()
 connect(search:GetPropertyChangedSignal("Text"),function()
  windowUI.searchEpoch+=1
  local epoch=windowUI.searchEpoch
@@ -2571,7 +2866,7 @@ windowUI.resize.Visible=not windowUI.maximized fit() end) close.Activated:Connec
 if closed then return end local now=os.clock() for _,cat in ipairs({"Accessories","Cloaks","Outfits"}) do for _,r in ipairs(states[cat].records) do
 if r.wingRig and r.root.Parent and r.visual.Parent and accessoryRig.animated(r) then if r.track then if r.track.Length>0 then r.mode=r.track.IsPlaying and "Original clip" or "Original clip: finished"
 elseif now-(r.trackStarted or 0)>12 then pcall(function() r.track:Stop(0); r.track:Destroy() end) r.track=nil accessoryRig.restorePose(r) r.mode="Static: original clip unavailable"
-warn("[V7.8 Original Animation]",r.sourceName,r.mode) end elseif not r.clipAttempted then local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints and r.referenceModel and r.referenceModel.Parent
+warn("[V7.9 Original Animation]",r.sourceName,r.mode) end elseif not r.clipAttempted then local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints and r.referenceModel and r.referenceModel.Parent
 and player.Character and r.referenceModel:IsDescendantOf(player.Character) if valid then for _,pair in ipairs(r.posePairs) do if not pair.src.Parent or not pair.dst.Parent
 or not pair.src:IsDescendantOf(r.referenceModel) or not pair.dst:IsDescendantOf(r.visual) then valid=false; break end end end if valid then for _,pair in ipairs(r.posePairs) do
 local cf=pair.src.Transform local scale=r.cosmeticAdjustment and r.cosmeticAdjustment.scale or 1 pair.dst.Transform=scale==1 and cf or CFrame.new(cf.Position*scale)*cf.Rotation end
@@ -2591,7 +2886,7 @@ local currentRoot=RS:FindFirstChild("Assets")
 local rootChanged=currentRoot~=locationState.lastRoot
 locationState.lastRoot=currentRoot
 local learned=false if currentRoot and ch and settings.autoCapture then
-local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.8 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
+local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.9 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
 local stale=rootChanged or s.character~=ch or s.rig~=rig or (s.retry==true and os.clock()>=(s.retryAt or 0))
 if not stale then for _,r in ipairs(s.records) do if not r.target.Parent or not r.visual.Parent or not ch or not r.target:IsDescendantOf(ch) then stale=true; break end end end
 if not stale and cat=="Auras" and ch then local root=ch:FindFirstChild("HumanoidRootPart") if root then for _,r in ipairs(s.records) do if r.bodyAura and r.target~=root then stale=true; break end end

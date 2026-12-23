@@ -238,7 +238,10 @@ def generate(source_path, output_dir):
     start = source.index("function performance.menuDue(")
     scheduler = source[start:source.index("function performance.load(", start)]
     start = source.index("local tabs=table.clone(categories)")
-    refresh = source[start:source.index("for i,cat in ipairs(tabs) do local category=cat", start)]
+    end = source.find("function windowUI.openSection(key)", start)
+    if end < 0:
+        end = source.index("for i,cat in ipairs(tabs) do local category=cat", start)
+    refresh = source[start:end]
     start = source.index("local closePreview local cursorState=nil")
     visibility = source[start:source.index("local function updateStatus()", start)]
     assert "if performance.menuDue(panel.Visible,os.clock(),rootChanged) then\nwindowUI.refreshCatalog()" in source
