@@ -5,8 +5,8 @@
     "speed": 0.2,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Angel's Wings",
@@ -14,17 +14,17 @@
     "speed": 1,
     "length": 3,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Ape Tail",
     "id": "rbxassetid://108768618637409",
     "speed": 1,
-    "length": 3.33333325,
+    "length": 3.3333332538604736,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Archer's Cloak",
@@ -32,8 +32,8 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Astolfo's Cloak",
@@ -41,24 +41,26 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Bambietta's Wings",
     "id": "rbxassetid://16860765610",
     "speed": 1,
-    "length": 3.66666675,
-    "priority": "Unknown",
-    "evidence": "previously_observed"
+    "length": 3.6666667461395264,
+    "priority": "Core",
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Bearer of Worlds",
     "id": "rbxassetid://83859006494313",
     "speed": 1,
-    "length": 2.98333335,
-    "priority": "Unknown",
-    "evidence": "previously_observed"
+    "length": 2.9833333492279053,
+    "priority": "Action",
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Berserker's Cloak",
@@ -66,17 +68,17 @@
     "speed": 0.200000003,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Berserker's Mane",
     "id": "rbxassetid://103558492163333",
     "speed": 1,
-    "length": 2.33333325,
+    "length": 2.3333332538604736,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Bikini's Cloak",
@@ -84,8 +86,8 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Captain's Cloak",
@@ -93,8 +95,8 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Chainsaw Puppy",
@@ -102,8 +104,8 @@
     "speed": 1,
     "length": 3,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Cloak",
@@ -111,8 +113,8 @@
     "speed": 0.2,
     "length": 0.666666687,
     "priority": "Core",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Delta's Tail",
@@ -120,8 +122,8 @@
     "speed": 1,
     "length": 2.5,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Devil's Wing",
@@ -129,8 +131,8 @@
     "speed": 1,
     "length": 3,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Gilgamesh's Cloak",
@@ -138,8 +140,8 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Giyuu's Cloak",
@@ -155,8 +157,8 @@
     "speed": 0.2,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Idol's Skirt",
@@ -164,8 +166,8 @@
     "speed": 0.200000003,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Jinwoo's Cloak [2]",
@@ -173,8 +175,8 @@
     "speed": 0.2,
     "length": 0.983333349,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Kisuke's Cloak",
@@ -188,19 +190,19 @@
     "accessory": "Mahoraga's Wheel",
     "id": "rbxassetid://129189282394443",
     "speed": 1,
-    "length": 6.66666651,
+    "length": 6.666666507720947,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Miku's Attire",
     "id": "rbxassetid://110305595181223",
-    "speed": 0.200000003,
+    "speed": 0.20000000298023224,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Naruto's Cloak",
@@ -208,8 +210,8 @@
     "speed": 0.2,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Nine Tail's Cloak",
@@ -217,8 +219,8 @@
     "speed": 0.2,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Priest's Cloak",
@@ -226,8 +228,8 @@
     "speed": 0.2,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Primera's Cloak",
@@ -243,8 +245,8 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Core",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Rin's Skirt",
@@ -252,8 +254,8 @@
     "speed": 0.200000003,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Saitama's Cape",
@@ -261,8 +263,8 @@
     "speed": 0.2,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Sasuke's Cloak",
@@ -270,8 +272,8 @@
     "speed": 0.200000003,
     "length": 1,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Scarf",
@@ -279,8 +281,8 @@
     "speed": 0.2,
     "length": 3.66666675,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Scathach's Cloak",
@@ -288,8 +290,8 @@
     "speed": 0.2,
     "length": 0.666666687,
     "priority": "Core",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Scorched Cloak",
@@ -297,8 +299,8 @@
     "speed": 0.2,
     "length": 3.3166666,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Shadow's Cloak",
@@ -306,8 +308,8 @@
     "speed": 0.2,
     "length": 0.983333349,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Shinobu's Cloak",
@@ -315,17 +317,17 @@
     "speed": 0.2,
     "length": 0.666666687,
     "priority": "Core",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Slime Pal",
     "id": "rbxassetid://78156019113322",
     "speed": 1,
-    "length": 3.33333325,
+    "length": 3.3333332538604736,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Spirit's Wing",
@@ -333,17 +335,17 @@
     "speed": 1,
     "length": 3,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Susanoo's Wings",
     "id": "rbxassetid://82821424093556",
     "speed": 1,
-    "length": 3.33333325,
+    "length": 3.3333332538604736,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Tanjiro's Cloak",
@@ -351,8 +353,8 @@
     "speed": 0.2,
     "length": 0.666666687,
     "priority": "Core",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Three Tailed Beast",
@@ -360,8 +362,8 @@
     "speed": 1,
     "length": 4,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
   },
   {
     "accessory": "Ulquiorra's Cloak",
@@ -369,8 +371,8 @@
     "speed": 0.200000003,
     "length": 0.666666687,
     "priority": "Idle",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Ulquiorra's Wings",
@@ -378,8 +380,8 @@
     "speed": 1,
     "length": 3.66666675,
     "priority": "Core",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "previously_observed",
+    "looped": true
   },
   {
     "accessory": "Vampiric Wings",
@@ -387,7 +389,16 @@
     "speed": 1,
     "length": 3,
     "priority": "Action",
-    "looped": true,
-    "evidence": "previously_observed"
+    "evidence": "playing_track",
+    "looped": true
+  },
+  {
+    "accessory": "Yhwach's Cloak",
+    "id": "rbxassetid://135954223652129",
+    "speed": 1,
+    "length": 3,
+    "priority": "Action",
+    "evidence": "playing_track",
+    "looped": true
   }
 ]
