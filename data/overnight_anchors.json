@@ -4050,6 +4050,104 @@
     ]
   },
   {
+    "accessory": "Atomic Bomb",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:nuke.005|MeshPart:nuke.005",
+    "attachedPart": "nuke.005",
+    "cf": [
+      -0.0729999989271164,
+      0.8050000071525574,
+      0.9039999842643738,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      2,
+      1.6000001430511475,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      2.312875986099243,
+      3.558939218521118,
+      3.47098970413208
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0.0729999989271164,
+      -0.8050000071525574,
+      -0.9039999842643738,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      -0.0729999989271164,
+      0.8050000071525574,
+      0.9039999842643738,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      -0.0730133056640625,
+      0.804999828338623,
+      0.9039993286132812,
+      0.9999998807907104,
+      0,
+      -2.9802322387695312e-08,
+      0,
+      1,
+      -9.313225746154785e-10,
+      -2.9802322387695312e-08,
+      -9.313225746154785e-10,
+      1
+    ],
+    "modelRoot": "MeshPart:nuke.005|MeshPart:nuke.005",
+    "modelRootSize": [
+      2.312875986099243,
+      3.558939218521118,
+      3.47098970413208
+    ]
+  },
+  {
     "accessory": "Bambietta's Wings",
     "category": "Accessories",
     "rig": "R15",
@@ -7775,6 +7873,104 @@
       -1.4901161193847656e-08,
       1.1175870895385742e-08,
       0.9999999403953552
+    ],
+    "modelRoot": "MeshPart:Inner|MeshPart:Inner",
+    "modelRootSize": [
+      1.2255220413208008,
+      0.6053857803344727,
+      1.0709505081176758
+    ]
+  },
+  {
+    "accessory": "Blood Vial",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:Inner|MeshPart:Inner",
+    "attachedPart": "Inner",
+    "cf": [
+      0,
+      0.550000011920929,
+      -0.02500000037252903,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.600000023841858,
+      1.440000057220459,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      1.2255220413208008,
+      0.6053857803344727,
+      1.0709505081176758
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      -0.550000011920929,
+      0.02500000037252903,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0.550000011920929,
+      -0.02500000037252903,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      1.52587890625e-05,
+      0.5499999523162842,
+      -0.02500152587890625,
+      0.9999999403953552,
+      -9.313225746154785e-10,
+      7.450580596923828e-09,
+      -9.313225746154785e-10,
+      1.0000001192092896,
+      0,
+      7.450580596923828e-09,
+      0,
+      1.0000001192092896
     ],
     "modelRoot": "MeshPart:Inner|MeshPart:Inner",
     "modelRootSize": [
@@ -16699,6 +16895,104 @@
       1.2431831359863281,
       1.6372606754302979,
       1.380267858505249
+    ]
+  },
+  {
+    "accessory": "Shogun's Helm",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "Head",
+    "root": "MeshPart:Inner|MeshPart:Inner",
+    "attachedPart": "Inner",
+    "cf": [
+      0,
+      0.30000001192092896,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      2,
+      1,
+      1
+    ],
+    "rootSize": [
+      1.968520164489746,
+      1.3254470825195312,
+      1.8925590515136719
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      -0.30000001192092896,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0.30000001192092896,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      0,
+      0.3000001907348633,
+      0,
+      1.0000001192092896,
+      -3.725290298461914e-09,
+      4.0978193283081055e-08,
+      -3.725290298461914e-09,
+      0.9999998807907104,
+      0,
+      4.0978193283081055e-08,
+      0,
+      0.9999998807907104
+    ],
+    "modelRoot": "MeshPart:Inner|MeshPart:Inner",
+    "modelRootSize": [
+      1.968520164489746,
+      1.3254470825195312,
+      1.8925590515136719
     ]
   },
   {
@@ -27804,6 +28098,104 @@
     ]
   },
   {
+    "accessory": "Vampiric Wings",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:Plane.031|MeshPart:Plane.031",
+    "attachedPart": "Plane.031",
+    "cf": [
+      0,
+      1.6200000047683716,
+      0.7089999914169312,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.899999976158142,
+      1.440000057220459,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      9.793659210205078,
+      3.6948044300079346,
+      0.49324315786361694
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      -1.6200000047683716,
+      -0.7089999914169312,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      1.6200000047683716,
+      0.7089999914169312,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      1.52587890625e-05,
+      1.6200002431869507,
+      0.7090015411376953,
+      0.9999998807907104,
+      0,
+      -7.450580596923828e-09,
+      0,
+      0.9999998807907104,
+      0,
+      -7.450580596923828e-09,
+      0,
+      1
+    ],
+    "modelRoot": "MeshPart:Plane.031|MeshPart:Plane.031",
+    "modelRootSize": [
+      9.793659210205078,
+      3.6948044300079346,
+      0.49324315786361694
+    ]
+  },
+  {
     "accessory": "Vizard's Mask",
     "category": "Accessories",
     "rig": "R15",
@@ -29851,6 +30243,90 @@
     "accessory": "Young Annie's Rain Poncho",
     "category": "Accessories",
     "rig": "R15",
+    "body": "LeftLowerArm",
+    "root": "MeshPart:LeftLowerArm|Model:LeftLowerArm/MeshPart:LeftLowerArm",
+    "attachedPart": "LeftLowerArm",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      0.9499997496604919,
+      1.200000286102295,
+      1
+    ],
+    "rootSize": [
+      0.9999996423721313,
+      1.0519180297851562,
+      1
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.600034236907959,
+      1.0000003576278687
+    ]
+  },
+  {
+    "accessory": "Young Annie's Rain Poncho",
+    "category": "Accessories",
+    "rig": "R15",
     "body": "LeftUpperArm",
     "root": "MeshPart:LeftUpperArm|Model:LeftUpperArm/MeshPart:LeftUpperArm",
     "attachedPart": "LeftUpperArm",
@@ -30217,6 +30693,90 @@
       0.08148909360170364,
       0.21193529665470123,
       0.9738803505897522
+    ],
+    "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.600034236907959,
+      1.0000003576278687
+    ]
+  },
+  {
+    "accessory": "Young Annie's Rain Poncho",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "LeftUpperArm",
+    "root": "MeshPart:LeftUpperArm|Model:LeftUpperArm/MeshPart:LeftUpperArm",
+    "attachedPart": "LeftUpperArm",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      0.9499997496604919,
+      1.4000003337860107,
+      0.9999999403953552
+    ],
+    "rootSize": [
+      0.9999997615814209,
+      1.168670654296875,
+      0.9999999403953552
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
     ],
     "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
     "modelRootSize": [
@@ -30607,6 +31167,90 @@
     "accessory": "Young Annie's Rain Poncho",
     "category": "Accessories",
     "rig": "R15",
+    "body": "RightLowerArm",
+    "root": "MeshPart:RightLowerArm|Model:RightLowerArm/MeshPart:RightLowerArm",
+    "attachedPart": "RightLowerArm",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      0.9499997496604919,
+      1.200000286102295,
+      1
+    ],
+    "rootSize": [
+      0.9999997615814209,
+      1.0519180297851562,
+      1
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.600034236907959,
+      1.0000003576278687
+    ]
+  },
+  {
+    "accessory": "Young Annie's Rain Poncho",
+    "category": "Accessories",
+    "rig": "R15",
     "body": "RightUpperArm",
     "root": "MeshPart:RightUpperArm|Model:RightUpperArm/MeshPart:RightUpperArm",
     "attachedPart": "RightUpperArm",
@@ -30973,6 +31617,90 @@
       -0.26757749915122986,
       0.03273544833064079,
       0.9629800915718079
+    ],
+    "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.600034236907959,
+      1.0000003576278687
+    ]
+  },
+  {
+    "accessory": "Young Annie's Rain Poncho",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "RightUpperArm",
+    "root": "MeshPart:RightUpperArm|Model:RightUpperArm/MeshPart:RightUpperArm",
+    "attachedPart": "RightUpperArm",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      0.9499996304512024,
+      1.4000003337860107,
+      0.9999999403953552
+    ],
+    "rootSize": [
+      0.9999996423721313,
+      1.168670654296875,
+      0.9999999403953552
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
     ],
     "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
     "modelRootSize": [
@@ -31365,6 +32093,104 @@
       -7.450580596923828e-09,
       0,
       1
+    ],
+    "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.600034236907959,
+      1.0000003576278687
+    ]
+  },
+  {
+    "accessory": "Young Annie's Rain Poncho",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
+    "attachedPart": "UpperTorso",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.899999976158142,
+      1.6000001430511475,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      2,
+      1.600034236907959,
+      1.0000003576278687
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      0,
+      0,
+      0,
+      0.9999998211860657,
+      -7.2177499532699585e-09,
+      2.9802322387695312e-08,
+      -7.2177499532699585e-09,
+      0.9999999403953552,
+      -4.656612873077393e-10,
+      2.9802322387695312e-08,
+      -4.656612873077393e-10,
+      1.000000238418579
     ],
     "modelRoot": "MeshPart:UpperTorso|Model:UpperTorso/MeshPart:UpperTorso",
     "modelRootSize": [
