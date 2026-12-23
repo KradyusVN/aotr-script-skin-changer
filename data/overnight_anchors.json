@@ -19272,6 +19272,104 @@
     ]
   },
   {
+    "accessory": "Susanoo's Wings",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "Part:RootPart|Part:RootPart",
+    "attachedPart": "RootPart",
+    "cf": [
+      0,
+      -3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.7999999523162842,
+      1.5200001001358032,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      2,
+      2,
+      1
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      -3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      0,
+      -3,
+      1.52587890625e-05,
+      1,
+      -7.450580596923828e-09,
+      -5.960464477539063e-08,
+      -7.450580596923828e-09,
+      0.9999999403953552,
+      1.1175870895385742e-08,
+      -5.960464477539063e-08,
+      1.1175870895385742e-08,
+      1.0000001192092896
+    ],
+    "modelRoot": "Part:RootPart|Part:RootPart",
+    "modelRootSize": [
+      2,
+      2,
+      1
+    ]
+  },
+  {
     "accessory": "Three Tailed Beast",
     "category": "Accessories",
     "rig": "R15",
@@ -21321,6 +21419,104 @@
       5.960464477539063e-08,
       -9.313225746154785e-09,
       0.9999999403953552
+    ],
+    "modelRoot": "MeshPart:UpperTorso|MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.6000001430511475,
+      1.0000003576278687
+    ]
+  },
+  {
+    "accessory": "Truth Seeking Orbs",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:UpperTorso|MeshPart:UpperTorso",
+    "attachedPart": "UpperTorso",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      2,
+      1.440000057220459,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      2,
+      1.6000001430511475,
+      1.0000003576278687
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      0,
+      0,
+      0,
+      0.9999999403953552,
+      -9.313225746154785e-10,
+      0,
+      -9.313225746154785e-10,
+      1.0000001192092896,
+      0,
+      0,
+      0,
+      1.0000001192092896
     ],
     "modelRoot": "MeshPart:UpperTorso|MeshPart:UpperTorso",
     "modelRootSize": [
