@@ -1,5 +1,5 @@
 -- ZeroXVN Hub | AOT:R V7.10 | cosmetics and optional titan-grab input.
--- V7.10 hotfix: reconcile native blade and aura topology after temporary hand/skill swaps.
+-- V7.10 hotfix: synchronize blade/aura rebuilds and reconcile emitter visibility after temporary hand/skill swaps.
 -- V7.10: English interface and Misc titan-grab key automation with a saved 1-20 keys/s slider.
 -- V7.10: four primary sections, responsive grouped categories and compact settings cards.
 -- V7.10: editable persistent loadout names, legacy migration and separate rename/save actions.
@@ -1531,8 +1531,13 @@ auraAttack.inputUntil=0 end if now<auraAttack.nextAnimCheck then return auraAtta
 local humanoid=ch and ch:FindFirstChildOfClass("Humanoid") local animator=humanoid and humanoid:FindFirstChildOfClass("Animator") if animator then
 for _,track in ipairs(animator:GetPlayingAnimationTracks()) do if track.IsPlaying and (auraAttack.attackName(track.Name) or (track.Animation and auraAttack.attackName(track.Animation.Name))) then
 auraAttack.animationActive=true; break end end end return auraAttack.animationActive end
-function auraAttack.visibleRecord(group) local best,score for _,r in ipairs(group.records) do if r.visual.Parent and r.target.Parent and r.target.Transparency<.99
-and bladeFit.rendered(r.target).Transparency<.99 then local size=r.visual.Size local length=math.max(size.X,size.Y,size.Z) if not best or length>score then best=r; score=length end end end return best
+function auraFit.weaponVisible(target)
+ local ch=player.Character
+ if not ch or not target.Parent or not target:IsDescendantOf(ch) then return false end
+ local shown=bladeFit.rendered(target)
+ return shown and shown.Parent~=nil and shown.Transparency<.99 and shown.LocalTransparencyModifier<.99 or false
+end
+function auraAttack.visibleRecord(group) local best,score for _,r in ipairs(group.records) do if r.visual.Parent and auraFit.weaponVisible(r.target) then local size=r.visual.Size local length=math.max(size.X,size.Y,size.Z) if not best or length>score then best=r; score=length end end end return best
 end
 function auraAttack.weaponBounds(group,visible) local ref=visible.visual.CFrame local lo=Vector3.new(math.huge,math.huge,math.huge) local hi=Vector3.new(-math.huge,-math.huge,-math.huge) local count=0
 local function include(cf,size) local localCF=ref:ToObjectSpace(cf) local half=size*.5 local x,y,z=localCF.RightVector,localCF.UpVector,localCF.LookVector local radius=Vector3.new(
@@ -3202,9 +3207,9 @@ local s=states[cat] for _,r in ipairs(s.records) do if r.target.Parent and r.vis
 if m.root.Parent and m.target.Parent then local off=r.cosmeticAdjustment and cosmeticFit.transform(m.offset,r.cosmeticAdjustment) or m.offset m.root.CFrame=m.target.CFrame*off end end
 elseif cat~="Auras" then r.visual.CFrame=cosmeticFit.rigidWorld(r) end if r.preservedFoot then local ch=player.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid")
 r.visual.Transparency=(hum and hum.Health<=0) and 1 or 0 end if r.follow then r.visual.Transparency=r.target.Transparency end if cat=="Auras" then auraAttack.fitCarrier(r)
-local visible=r.target.Transparency<.99 if r.bodyAura then local ch=player.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid")
-visible=ch~=nil and r.target:IsDescendantOf(ch) and (not hum or hum.Health>0) end if r.visible~=visible then r.visible=visible
-for _,e in ipairs(r.idleEmitters or {}) do if e.Parent then e.Enabled=visible end end end end elseif r.visual.Parent then if r.wingRig then
+local visible=auraFit.weaponVisible(r.target) if r.bodyAura then local ch=player.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+visible=ch~=nil and r.target:IsDescendantOf(ch) and (not hum or hum.Health>0) end r.visible=visible
+for _,e in ipairs(r.idleEmitters or {}) do if e.Parent and e.Enabled~=visible then e.Enabled=visible end end end elseif r.visual.Parent then if r.wingRig then
 for _,p in ipairs(parts(r.visual)) do p.LocalTransparencyModifier=1 end else r.visual.Transparency=1 end if cat=="Auras" then r.visible=false
 for _,e in ipairs(r.idleEmitters or {}) do if e.Parent then e.Enabled=false end end end end end for p in pairs(s.hidden) do if p.Parent then p.LocalTransparencyModifier=1 end end end
 auraAttack.update(os.clock()) auraFit.syncOriginal(os.clock()) if elapsed>=1 then elapsed=0 cosmeticFit.syncSkin() fit() local ch=player.Character local rig=getRig()
@@ -3224,7 +3229,11 @@ if learned then stale=true end for _,r in ipairs(s.records) do if r.wingRig then
 if r.isWing then ref=wingRootOnCharacter(ch,r.sourceName) else ref=accessoryRig.reference(ch,r.sourceName) end if not r.root.Parent or ref~=r.reference then stale=true; break end end end
 if not stale and cat=="Accessories" and settings.replaceWings then local hasWings=false for _,r in ipairs(s.records) do if r.wingRig and r.isWing then hasWings=true; break end end if hasWings then
 for _,obj in ipairs(ch:GetChildren()) do if (obj:IsA("Model") or obj:IsA("Accessory")) and isWings(obj.Name) then for _,p in ipairs(parts(obj)) do hide(cat,p) end end end end end end
-if stale then apply(cat,s.selected) end end end if learned then saveConfig(false) end if performance.menuDue(panel.Visible,os.clock(),rootChanged) then
+if stale then apply(cat,s.selected)
+ if cat=="Blades" and states.Auras.selected and not auraFit.isBody(states.Auras.selected) then
+  apply("Auras",states.Auras.selected)
+ end
+end end end if learned then saveConfig(false) end if performance.menuDue(panel.Visible,os.clock(),rootChanged) then
 windowUI.refreshCatalog()
 elseif panel.Visible then updateStatus() end end end) function session.clearCharacter()
   session.grabEscape.reset("Waiting for a living character")
