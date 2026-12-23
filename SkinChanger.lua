@@ -1,13 +1,13 @@
--- AOT:R V6.5 | local cosmetic visualization only.
+-- AOT:R V6.6 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.5: passive blade auras plus local attack trails/bursts; other categories preserved.
+-- V6.6: passive blade auras plus local attack trails/bursts; other categories preserved.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
--- No attack inputs sent, remote calls, damage changes, or original Trail edits.
--- V6.5: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
+-- V6.6: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V6.5: per-blade/per-hand scale, offsets, rotation; aura carriers follow rendered blades.
+-- V6.6: blade and aura adjustments; Ultra Instinct uses a character-volume carrier; reversible local stock aura suppression.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
 -- Only authorized/available local models and normal animation loading; no server state edits.
 -- Reuses the V6.0 configuration schema and path intentionally.
@@ -90,7 +90,7 @@ local states = {}
 for _,cat in ipairs(categories) do states[cat] = {records={}, hidden={}, selected=nil, message="Not selected"} end
 local accessoryAnchor = "Auto"
 local anchors = {"Auto", "Head", "UpperTorso", "LowerTorso", "LeftHand", "RightHand"}
-local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true,contributionScanner=false}
+local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true,hideOriginalBladeAura=true,contributionScanner=false}
 local contribution={running=false,status="Local collection disabled"}
 local profiles={}
 local legacyConfigPath="AOTR_CosmeticLab_v5_"..tostring(player.UserId)..".json"
@@ -146,6 +146,50 @@ function bladeFit.reset(name)
         local row=bladeFit.adjustments[name]
         if row then row[bladeFit.side]=nil; if next(row)==nil then bladeFit.adjustments[name]=nil end end
     end
+end
+local auraFit={adjustments={},side="Both",expanded=false,originals={},nextOriginalScan=0}
+auraFit.bounds={
+    scale={.25,4,1,.1},particle={.1,4,1,.1},rate={0,3,1,.1},
+    x={-5,5,0,.1},y={-5,5,0,.1},z={-5,5,0,.1},
+    pitch={-180,180,0,15},yaw={-180,180,0,15},roll={-180,180,0,15},
+    trailSpan={.25,3,1,.1},trailTime={.25,3,1,.1}
+}
+function auraFit.isBody(name)
+    local n=tostring(name or ""):lower():gsub("[^%a]","")
+    return n:find("ultrainst",1,true)~=nil
+end
+function auraFit.sanitize(v)
+    local out={}
+    for key,b in pairs(auraFit.bounds) do
+        local n=type(v)=="table" and v[key] or nil
+        if type(n)~="number" or n~=n or math.abs(n)==math.huge then n=b[3] end
+        out[key]=math.clamp(n,b[1],b[2])
+    end
+    return out
+end
+function auraFit.get(name,side)
+    local row=auraFit.adjustments[name]
+    return auraFit.sanitize(row and row[side])
+end
+function auraFit.change(name,key,sign)
+    local row=auraFit.adjustments[name] or {}
+    local b=auraFit.bounds[key]
+    if not b then return end
+    local sides=auraFit.isBody(name) and {"Body"} or (auraFit.side=="Both" and {"Left","Right"} or {auraFit.side})
+    for _,side in ipairs(sides) do
+        local v=auraFit.get(name,side)
+        v[key]=math.clamp(math.round((v[key]+sign*b[4])*100)/100,b[1],b[2])
+        row[side]=v
+    end
+    auraFit.adjustments[name]=row
+end
+function auraFit.reset(name)
+    local row=auraFit.adjustments[name]
+    if not row then return end
+    if auraFit.isBody(name) then row.Body=nil
+    elseif auraFit.side=="Both" then row.Left=nil; row.Right=nil
+    else row[auraFit.side]=nil end
+    if next(row)==nil then auraFit.adjustments[name]=nil end
 end
 local function validAnchor(v)
     if type(v)~="table" or type(v.body)~="string" or #v.body>60 or type(v.root)~="string" or #v.root>300 then return false end
@@ -237,6 +281,13 @@ if canPersist then
                     end
                 end
             end
+            if type(data.auraAdjustments)=="table" then
+                for name,v in pairs(data.auraAdjustments) do
+                    if type(name)=="string" and #name<=200 and type(v)=="table" then
+                        auraFit.adjustments[name]={Left=auraFit.sanitize(v.Left),Right=auraFit.sanitize(v.Right),Body=auraFit.sanitize(v.Body)}
+                    end
+                end
+            end
             if type(data.wingPresets)=="table" then
                 for name,mode in pairs(data.wingPresets) do
                     if presetWings[name] and presetOffsets[mode] then wingPresets[name]=mode end
@@ -266,7 +317,7 @@ local function saveConfig(force)
     if not force and not settings.autoSave then return end
     if not canPersist then storageStatus="Session only: storage unavailable"; return end
     local ok,err=pcall(function()
-        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments}))
+        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments}))
     end)
     storageStatus=ok and "Settings saved" or ("Save error: "..tostring(err))
 end
@@ -280,6 +331,7 @@ end
 local hiddenOwners={}
 local function clear(cat)
     local s = states[cat]
+    if cat=="Auras" and auraFit.restoreOriginal then auraFit.restoreOriginal() end
     for p in pairs(s.hidden) do
         local h=hiddenOwners[p]
         if h then
@@ -1056,7 +1108,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.5 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.6 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -1085,7 +1137,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.5] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.6] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1271,7 +1323,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.5 Original Animation]",r.sourceName,track)
+        warn("[V6.6 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1289,7 +1341,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.5 Original Animation]",r.sourceName,err)
+        warn("[V6.6 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1381,7 +1433,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.5 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.6 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1454,7 +1506,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.5 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.6 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -1558,7 +1610,7 @@ local function buildGear(source,rig,cat)
         end
     end
 end
--- Visual-only attack aura layer. The original blade Trail is read, never modified.
+-- Visual-only attack aura layer. The native Trail Enabled state remains untouched.
 local auraAttack={inputUntil=0,nextAnimCheck=0,animationActive=false,character=nil}
 function auraAttack.attackName(name)
     local n=string.lower(tostring(name or ""))
@@ -1614,7 +1666,7 @@ function auraAttack.attach(source,handModel,records,emitters,template)
         end
     end
     trail.Parent=carrier
-    local group={hand=handModel,records=records,carrier=carrier,trail=trail,a0=a0,a1=a1,native=native,active=false,nextFind=0,lastBurst=-math.huge}
+    local group={hand=handModel,records=records,carrier=carrier,trail=trail,a0=a0,a1=a1,native=native,baseLifetime=trail.Lifetime,active=false,nextFind=0,lastBurst=-math.huge}
     local s=states.Auras
     s.attackHands=s.attackHands or {}
     table.insert(s.attackHands,group)
@@ -1659,24 +1711,32 @@ end
 -- Keep native attack timing, but fit the trail to the rendered sword.
 function auraAttack.endpoints(group,visible)
     local native=group.native
-    local rendered=bladeFit.rendered(visible.target)
-    if rendered==visible.target and native and native.Parent and native.Attachment0 and native.Attachment1 then
-        group.a0.Position=group.carrier.CFrame:PointToObjectSpace(native.Attachment0.WorldPosition)
-        group.a1.Position=group.carrier.CFrame:PointToObjectSpace(native.Attachment1.WorldPosition)
-        return
+    local displayed=bladeFit.rendered(visible.target)
+    local adj=visible.auraAdjustment
+    local p=visible.visual
+    local a,b
+    if displayed==visible.target and native and native.Parent and native.Attachment0 and native.Attachment1 then
+        a=p.CFrame:PointToWorldSpace(displayed.CFrame:PointToObjectSpace(native.Attachment0.WorldPosition)*adj.scale)
+        b=p.CFrame:PointToWorldSpace(displayed.CFrame:PointToObjectSpace(native.Attachment1.WorldPosition)*adj.scale)
+    else
+        local size=p.Size
+        local axis
+        if size.X>=size.Y and size.X>=size.Z then axis=Vector3.new(size.X*.5,0,0)
+        elseif size.Y>=size.Z then axis=Vector3.new(0,size.Y*.5,0)
+        else axis=Vector3.new(0,0,size.Z*.5) end
+        a=p.CFrame:PointToWorldSpace(-axis)
+        b=p.CFrame:PointToWorldSpace(axis)
+        local h=getPart(group.hand,"Handle")
+        if h then h=bladeFit.rendered(h) end
+        if h and (b-h.Position).Magnitude<(a-h.Position).Magnitude then a,b=b,a end
     end
-    local p=rendered
-    local size=p.Size
-    local axis
-    if size.X>=size.Y and size.X>=size.Z then axis=Vector3.new(size.X*.5,0,0)
-    elseif size.Y>=size.Z then axis=Vector3.new(0,size.Y*.5,0)
-    else axis=Vector3.new(0,0,size.Z*.5) end
-    local a=p.CFrame:PointToWorldSpace(-axis)
-    local b=p.CFrame:PointToWorldSpace(axis)
-    local h=getPart(group.hand,"Handle")
-    if h and (b-h.Position).Magnitude<(a-h.Position).Magnitude then a,b=b,a end
+    local mid=(a+b)*.5
+    a=mid+(a-mid)*adj.trailSpan
+    b=mid+(b-mid)*adj.trailSpan
     group.a0.Position=group.carrier.CFrame:PointToObjectSpace(a)
     group.a1.Position=group.carrier.CFrame:PointToObjectSpace(b)
+    local life=math.clamp(group.baseLifetime*adj.trailTime,.02,2)
+    if group.trail.Lifetime~=life then group.trail.Lifetime=life end
 end
 function auraAttack.scaleSequence(sequence,scale)
     local points={}
@@ -1685,20 +1745,62 @@ function auraAttack.scaleSequence(sequence,scale)
     end
     return NumberSequence.new(points)
 end
+-- Character volume from actual body pieces, excluding accessories, weapons and gear.
+function auraFit.bodyBounds(r)
+    local now=os.clock()
+    if r.boundsSize and now<(r.nextBounds or 0) then return r.boundsCenter,r.boundsSize end
+    local root=r.target
+    local lo=Vector3.new(math.huge,math.huge,math.huge)
+    local hi=Vector3.new(-math.huge,-math.huge,-math.huge)
+    local count=0
+    for _,p in ipairs(root.Parent:GetChildren()) do
+        if p:IsA("BasePart") and bodyNames[p.Name] and (p.Position-root.Position).Magnitude<15 then
+            local cf=root.CFrame:ToObjectSpace(p.CFrame)
+            local half=p.Size*.5
+            for _,x in ipairs({-1,1}) do
+                for _,y in ipairs({-1,1}) do
+                    for _,z in ipairs({-1,1}) do
+                        local q=cf:PointToWorldSpace(Vector3.new(half.X*x,half.Y*y,half.Z*z))
+                        lo=Vector3.new(math.min(lo.X,q.X),math.min(lo.Y,q.Y),math.min(lo.Z,q.Z))
+                        hi=Vector3.new(math.max(hi.X,q.X),math.max(hi.Y,q.Y),math.max(hi.Z,q.Z))
+                    end
+                end
+            end
+            count+=1
+        end
+    end
+    if count==0 then r.boundsCenter=Vector3.zero; r.boundsSize=Vector3.new(3,5,2)
+    else
+        r.boundsCenter=(lo+hi)*.5
+        local size=hi-lo
+        r.boundsSize=Vector3.new(math.clamp(size.X+.35,.25,30),math.clamp(size.Y+.35,.25,30),math.clamp(size.Z+.35,.25,30))
+    end
+    r.nextBounds=now+.15
+    return r.boundsCenter,r.boundsSize
+end
 function auraAttack.fitCarrier(r)
-    local displayed=bladeFit.rendered(r.target)
+    local displayed=r.bodyAura and r.target or bladeFit.rendered(r.target)
     if not displayed or not displayed.Parent then return end
-    r.visual.CFrame=displayed.CFrame
-    local size=displayed.Size
+    local adj=r.auraAdjustment
     local base=r.target.Size
+    local size=displayed.Size
+    local center=Vector3.zero
+    if r.bodyAura then
+        center,size=auraFit.bodyBounds(r)
+        base=size
+    end
+    size=size*adj.scale
+    r.visual.CFrame=displayed.CFrame*CFrame.new(center+Vector3.new(adj.x,adj.y,adj.z))
+        *CFrame.Angles(math.rad(adj.pitch),math.rad(adj.yaw),math.rad(adj.roll))
     local ratio=Vector3.new(size.X/math.max(base.X,.01),size.Y/math.max(base.Y,.01),size.Z/math.max(base.Z,.01))
-    local scale=math.clamp(math.max(size.X,size.Y,size.Z)/math.max(base.X,base.Y,base.Z,.01),.1,8)
-    r.visual.Size=size
+    local scale=math.clamp(math.max(size.X,size.Y,size.Z)/math.max(base.X,base.Y,base.Z,.01)*adj.particle,.05,16)
+    if r.visual.Size~=size then r.visual.Size=size end
     if r.lastAuraRatio and (ratio-r.lastAuraRatio).Magnitude<.001 and math.abs(scale-(r.lastParticleScale or 1))<.001 then return end
     r.lastAuraRatio=ratio; r.lastParticleScale=scale
     for _,binding in ipairs(r.auraBindings or {}) do
         if binding.emitter.Parent then
             binding.emitter.Size=auraAttack.scaleSequence(binding.size,scale)
+            binding.emitter.Rate=math.clamp(binding.rate*adj.rate,0,1000)
             if binding.attachment and binding.attachment.Parent then
                 local cf=binding.frame
                 binding.attachment.CFrame=CFrame.new(cf.Position*ratio)*cf.Rotation
@@ -1706,8 +1808,90 @@ function auraAttack.fitCarrier(r)
         end
     end
 end
+-- Suppress only the local rig's blade VFX, never the native Enabled attack signal.
+auraFit.invisible=NumberSequence.new(1)
+function auraFit.fullyHidden(sequence)
+    for _,k in ipairs(sequence.Keypoints) do
+        if k.Value<1 or k.Envelope~=0 then return false end
+    end
+    return true
+end
+function auraFit.restoreOne(obj,entry)
+    if obj.Parent then
+        pcall(function()
+            if auraFit.fullyHidden(obj.Transparency) then obj.Transparency=entry.original end
+        end)
+    end
+    auraFit.originals[obj]=nil
+end
+function auraFit.restoreOriginal()
+    for obj,entry in pairs(auraFit.originals) do auraFit.restoreOne(obj,entry) end
+    auraFit.nextOriginalScan=0
+end
+function auraFit.isBladeVfx(obj,handModel,native,replaceNative)
+    if not (obj:IsA("ParticleEmitter") or obj:IsA("Beam") or obj:IsA("Trail")) then return false end
+    if obj==native then return replaceNative end
+    local p=obj
+    local inBlade,inHandle,namedAura=false,false,false
+    while p and p~=handModel do
+        local n=p.Name:lower()
+        if p:IsA("BasePart") and p.Name:match("^Blade_%d+$") then inBlade=true end
+        if p:IsA("BasePart") and p.Name=="Handle" then inHandle=true end
+        if n:find("aura",1,true) then namedAura=true end
+        p=p.Parent
+    end
+    if p~=handModel then return false end
+    return inBlade or (inHandle and namedAura)
+end
+function auraFit.syncOriginal(now)
+    local state=states.Auras
+    if not settings.hideOriginalBladeAura or not state.selected or #state.records==0 then
+        if next(auraFit.originals) then auraFit.restoreOriginal() end
+        return
+    end
+    local rig=getRig()
+    if not rig then auraFit.restoreOriginal(); return end
+    if now>=auraFit.nextOriginalScan then
+        auraFit.nextOriginalScan=now+.35
+        local wanted={}
+        for _,side in ipairs({"Left","Right"}) do
+            local model=hand(rig,side)
+            if model then
+                local native=auraAttack.findNative(model)
+                local replaceNative=false
+                for _,group in ipairs(state.attackHands or {}) do
+                    if group.hand==model and group.trail.Parent and settings.attackAuraEffects then replaceNative=true; break end
+                end
+                for _,obj in ipairs(model:GetDescendants()) do
+                    if auraFit.isBladeVfx(obj,model,native,replaceNative) then wanted[obj]=true end
+                end
+            end
+        end
+        for obj,entry in pairs(auraFit.originals) do
+            if not wanted[obj] then auraFit.restoreOne(obj,entry) end
+        end
+        for obj in pairs(wanted) do
+            if not auraFit.originals[obj] then
+                local ok,value=pcall(function() return obj.Transparency end)
+                if ok then auraFit.originals[obj]={original=value} end
+            end
+        end
+    end
+    for obj,entry in pairs(auraFit.originals) do
+        if obj.Parent then
+            pcall(function()
+                local current=obj.Transparency
+                if not auraFit.fullyHidden(current) then
+                    entry.original=current
+                    obj.Transparency=auraFit.invisible
+                end
+            end)
+        else auraFit.originals[obj]=nil end
+    end
+end
+
 function auraAttack.burst(group,visible,now)
-    if now-group.lastBurst<.15 then return end
+    if visible.auraAdjustment.rate<=0 or now-group.lastBurst<.15 then return end
     group.lastBurst=now
     -- One visible blade piece per hand, not every Blade_N segment.
     local emitters=visible.attackEmitters
@@ -1716,7 +1900,8 @@ function auraAttack.burst(group,visible,now)
     for _,e in ipairs(emitters or {}) do
         if e.Parent and remaining>0 then
             local count=e:GetAttribute("EmitCount")
-            if type(count)~="number" or count~=count then count=math.clamp(math.floor(e.Rate*.10+.5),2,12) end
+            if type(count)~="number" or count~=count then count=math.clamp(math.floor(e.Rate*.10+.5),1,12)
+            else count=count*visible.auraAdjustment.rate end
             count=math.min(remaining,math.clamp(math.floor(count),1,24))
             e:Emit(count); remaining=remaining-count
         end
@@ -1746,10 +1931,63 @@ function auraAttack.update(now)
         end
     end
 end
+-- One carrier per displayed blade piece; body auras get one character-volume carrier.
+function auraFit.makeCarrier(source,target,emitters,side,body)
+    local v=Instance.new("Part")
+    v.Name=body and "Preview_BodyAura" or "Preview_Aura"
+    v.Size=target.Size
+    v.Anchored=true
+    v.CanCollide=false
+    v.CanTouch=false
+    v.CanQuery=false
+    v.CastShadow=false
+    v.Transparency=1
+    local idle,attack,bindings={},{},{}
+    for _,e in ipairs(emitters) do
+        local clone=e:Clone()
+        if clone then
+            for _,child in ipairs(clone:GetChildren()) do child:Destroy() end
+            local onlyAttack=not body and auraAttack.attackEmitter(e)
+            clone.Enabled=not onlyAttack and (body or target.Transparency<.99)
+            local binding={emitter=clone,size=e.Size,rate=e.Rate}
+            if body then
+                -- A BasePart volume, rather than a point attachment, surrounds the avatar.
+                clone.Parent=v
+                pcall(function()
+                    clone.Shape=Enum.ParticleEmitterShape.Box
+                    clone.ShapeStyle=Enum.ParticleEmitterShapeStyle.Volume
+                    clone.LockedToPart=true
+                end)
+            elseif e.Parent and e.Parent:IsA("Attachment") then
+                local a=Instance.new("Attachment",v)
+                a.CFrame=e.Parent.CFrame
+                clone.Parent=a
+                binding.attachment=a; binding.frame=e.Parent.CFrame
+            else clone.Parent=v end
+            table.insert(bindings,binding)
+            table.insert(onlyAttack and attack or idle,clone)
+        end
+    end
+    addRecord("Auras",v,target,CFrame.new(),false,1)
+    local r=states.Auras.records[#states.Auras.records]
+    r.idleEmitters=idle; r.attackEmitters=attack; r.auraBindings=bindings
+    r.bodyAura=body
+    r.auraAdjustment=auraFit.get(source.Name,side)
+    auraAttack.fitCarrier(r)
+    return r
+end
 local function buildAura(source,rig)
     local emitters={}
     if source:IsA("ParticleEmitter") then table.insert(emitters,source) end
     for _,e in ipairs(source:GetDescendants()) do if e:IsA("ParticleEmitter") then table.insert(emitters,e) end end
+    if auraFit.isBody(source.Name) then
+        local ch=player.Character
+        local root=ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso"))
+        if root and root:IsA("BasePart") and #emitters>0 then
+            auraFit.makeCarrier(source,root,emitters,"Body",true)
+        end
+        return
+    end
     local template=auraAttack.findTemplate(source)
     for _,side in ipairs({"Left","Right"}) do
         local t=hand(rig,side)
@@ -1757,38 +1995,7 @@ local function buildAura(source,rig)
             local records={}
             for _,p in ipairs(parts(t)) do
                 if p.Name:match("^Blade_%d+$") and (#emitters>0 or template) then
-                    local v=Instance.new("Part")
-                    v.Name="Preview_Aura"
-                    v.Size=p.Size
-                    v.Anchored=true
-                    v.CanCollide=false
-                    v.CanTouch=false
-                    v.CanQuery=false
-                    v.CastShadow=false
-                    v.Transparency=1
-                    local idle,attack,bindings={},{},{}
-                    for _,e in ipairs(emitters) do
-                        local clone=e:Clone()
-                        if clone then
-                            for _,child in ipairs(clone:GetChildren()) do child:Destroy() end
-                            local onlyAttack=auraAttack.attackEmitter(e)
-                            clone.Enabled=not onlyAttack and p.Transparency<.99
-                            local binding={emitter=clone,size=e.Size}
-                            if e.Parent and e.Parent:IsA("Attachment") then
-                                local a=Instance.new("Attachment",v)
-                                a.CFrame=e.Parent.CFrame
-                                clone.Parent=a
-                                binding.attachment=a; binding.frame=e.Parent.CFrame
-                            else clone.Parent=v end
-                            table.insert(bindings,binding)
-                            table.insert(onlyAttack and attack or idle,clone)
-                        end
-                    end
-                    addRecord("Auras",v,p,CFrame.new(),false,1)
-                    local r=states.Auras.records[#states.Auras.records]
-                    r.idleEmitters=idle; r.attackEmitters=attack; r.auraBindings=bindings
-                    auraAttack.fitCarrier(r)
-                    table.insert(records,r)
+                    table.insert(records,auraFit.makeCarrier(source,p,emitters,side,false))
                 end
             end
             auraAttack.attach(source,t,records,emitters,template)
@@ -1820,11 +2027,13 @@ local function build(cat,name)
     local rig=getRig()
     if not source then return false,"Model unavailable here" end
     if not ch then return false,"Waiting for character" end
-    if cat=="Blades" or cat=="Auras" or cat=="ODM" or cat=="Canisters" then
+    if cat=="Blades" or (cat=="Auras" and not auraFit.isBody(source.Name)) or cat=="ODM" or cat=="Canisters" then
         if not rig then return false,"Waiting for rig" end
     end
     if cat=="Blades" then buildBlades(source,rig)
-    elseif cat=="Auras" then buildAura(source,rig)
+    elseif cat=="Auras" then
+        if auraFit.isBody(source.Name) and not (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")) then return false,"Waiting for character" end
+        buildAura(source,rig)
     elseif clothingCats[cat] then
         local animated=cat=="Outfits" and accessoryRig.animationData(source.Name)
             and source:FindFirstChildWhichIsA("AnimationController",true)
@@ -2022,7 +2231,7 @@ if savedPosition then
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=17; title.Active=true
-local sub=text(panel,"TextLabel","V6.5 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+local sub=text(panel,"TextLabel","V6.6 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
@@ -2092,7 +2301,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.5 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.6 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -2122,6 +2331,9 @@ local function diagnostic()
     end
     for _,r in ipairs(states.Blades.records) do
         print("  BLADE",r.side,r.target.Name,"GRIP",r.gripMethod,"SIZE",r.visual.Size,"OFFSET",r.offset)
+    end
+    for _,r in ipairs(states.Auras.records) do
+        print("  AURA",r.bodyAura and "Body volume" or "Blade","SIZE",r.visual.Size,"ATTACHED",r.target.Name)
     end
     for _,r in ipairs(states.Accessories.records) do
         if r.wingRig then print("  ACCESSORY",r.sourceName,"ANCHOR",r.target.Name,"METHOD",r.offsetMode,"ANIMATION",r.mode,"CLIP_ID",r.originalAnimationId or "Not loaded","OFFSET",r.offset,"JOINTS",#r.restJoints,"MATCHED",#r.posePairs) end
@@ -2169,6 +2381,58 @@ function bladeFit.controls()
         end
     end
     control("Reset adjustments ("..bladeFit.side..")",function() bladeFit.reset(name); bladeFit.rebuild(name) end)
+end
+function auraFit.rebuild(name)
+    if states.Auras.selected==name then apply("Auras",name) end
+    saveConfig(false)
+    refresh()
+end
+function auraFit.controls()
+    local name=states.Auras.selected
+    if type(name)~="string" then return end
+    local body=auraFit.isBody(name)
+    control((auraFit.expanded and "Hide" or "Show").." aura adjustments | "..name,function()
+        auraFit.expanded=not auraFit.expanded
+        list.CanvasPosition=Vector2.zero; refresh()
+    end,C.accent)
+    if not auraFit.expanded then return end
+    control("Hide original blade aura: "..(settings.hideOriginalBladeAura and "ON" or "OFF"),function()
+        settings.hideOriginalBladeAura=not settings.hideOriginalBladeAura
+        if not settings.hideOriginalBladeAura then auraFit.restoreOriginal() end
+        auraFit.nextOriginalScan=0
+        saveConfig(true); refresh()
+    end,settings.hideOriginalBladeAura and C.accent or C.tile)
+    if body then control("Mount: Full character (body volume)",function() diagnostic() end)
+    else
+        control("Adjusting: "..auraFit.side.." | switch hand",function()
+            local modes={"Both","Left","Right"}
+            local i=table.find(modes,auraFit.side) or 1
+            auraFit.side=modes[i%#modes+1]; refresh()
+        end)
+    end
+    local fields={{"scale","Aura size"},{"particle","Particle size"},{"rate","Particle density"},{"x","Position X"},{"y","Position Y"},{"z","Position Z"},{"pitch","Rotation X"},{"yaw","Rotation Y"},{"roll","Rotation Z"}}
+    if not body then
+        table.insert(fields,{"trailSpan","Attack trail width"})
+        table.insert(fields,{"trailTime","Attack trail duration"})
+    end
+    for _,field in ipairs(fields) do
+        local key,label=field[1],field[2]
+        local left=auraFit.get(name,body and "Body" or "Left")[key]
+        local right=auraFit.get(name,"Right")[key]
+        local value=not body and auraFit.side=="Right" and right or left
+        local display=string.format("%.2f",value)
+        if not body and auraFit.side=="Both" and math.abs(left-right)>.001 then display=string.format("L %.2f / R %.2f",left,right) end
+        local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,34),C.tile)
+        round(row,6); row.LayoutOrder=#list:GetChildren()
+        local caption=text(row,"TextLabel",label.."  "..display,UDim2.fromOffset(6,0),UDim2.new(1,-82,1,0),C.text)
+        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=11; caption.TextWrapped=true
+        for i,sign in ipairs({-1,1}) do
+            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.bg)
+            b.TextSize=16
+            b.Activated:Connect(function() auraFit.change(name,key,sign); auraFit.rebuild(name) end)
+        end
+    end
+    control("Reset aura adjustments ("..(body and "Body" or auraFit.side)..")",function() auraFit.reset(name); auraFit.rebuild(name) end)
 end
 local function loadSelection(selected,anchor)
     accessoryAnchor=table.find(anchors,anchor) and anchor or "Auto"
@@ -2421,11 +2685,14 @@ refresh=function()
             Catalog={{"sortByValue","Sort by value"},{"showValues","Show values"},{"extraValues","Community estimates"},{"previewBeforeEquip","Confirm before equipping"}},
             ["Wings & Clothing"]={{"animateWings","Animate wings"},{"replaceWings","Hide original wings"}},
             Accessories={{"animateAccessories","Animate accessories and tails"},{"liveWingRoot","Follow observed anchor"},{"autoCapture","Learn equipped anchors"}},
-            ["Blade Auras"]={{"attackAuraEffects","Attack trail & particles"},{"attackAuraFallback","Animation / click fallback"}}}
+            ["Blade Auras"]={{"attackAuraEffects","Attack trail & particles"},{"attackAuraFallback","Animation / click fallback"},{"hideOriginalBladeAura","Hide original blade aura"}}}
         for _,entry in ipairs(groups[settingsPage] or {}) do
             local k,label=entry[1],entry[2]
             control(label..": "..(settings[k] and "ON" or "OFF"),function()
                 settings[k]=not settings[k]
+                if k=="hideOriginalBladeAura" or k=="attackAuraEffects" then
+                    auraFit.restoreOriginal()
+                end
                 if k=="replaceWings" or k=="animateWings" or k=="animateAccessories" or k=="liveWingRoot" or k=="autoCapture" then
                     for _,cat in ipairs({"Accessories","Cloaks"}) do if states[cat].selected then apply(cat,states[cat].selected) end end
                 end
@@ -2533,6 +2800,7 @@ refresh=function()
         updateStatus(); return
     end
     if tab=="Blades" then bladeFit.controls() end
+    if tab=="Auras" then auraFit.controls() end
     local items=names(tab)
     catalogSignature=table.concat(items,"\n")
     local q=search.Text:lower()
@@ -2635,7 +2903,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.5 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.6 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -2680,6 +2948,11 @@ connect(RunService.PreRender,function(dt)
                 if cat=="Auras" then
                     auraAttack.fitCarrier(r)
                     local visible=r.target.Transparency<.99
+                    if r.bodyAura then
+                        local ch=player.Character
+                        local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+                        visible=ch~=nil and r.target:IsDescendantOf(ch) and (not hum or hum.Health>0)
+                    end
                     if r.visible~=visible then
                         r.visible=visible
                         for _,e in ipairs(r.idleEmitters or {}) do if e.Parent then e.Enabled=visible end end
@@ -2698,6 +2971,7 @@ connect(RunService.PreRender,function(dt)
         for p in pairs(s.hidden) do if p.Parent then p.LocalTransparencyModifier=1 end end
     end
     auraAttack.update(os.clock())
+    auraFit.syncOriginal(os.clock())
     if elapsed>=1 then
         elapsed=0
         fit()
@@ -2706,7 +2980,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.5 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.6 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -2759,7 +3033,7 @@ gui.Destroying:Connect(function()
     overlay:Destroy()
 end)
 
--- V6.5: optional local contributor. No HTTP, uploads, account identifiers,
+-- V6.6: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
