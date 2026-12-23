@@ -1,4 +1,4 @@
--- ZeroXVN Overnight Scanner 2.1
+-- ZeroXVN Overnight Scanner 2.2
 -- Locally available cosmetic animation IDs and stable body-relative mounts.
 -- Public-server hopping only through normal client teleports; no bypass or anti-AFK.
 -- No maximum duration. F8 stops and saves. Auto-resume requires executor support.
@@ -19,8 +19,10 @@ local RS=game:GetService("ReplicatedStorage")
 local HttpService=game:GetService("HttpService")
 local UIS=game:GetService("UserInputService")
 local TeleportService=game:GetService("TeleportService")
-if not Players.LocalPlayer or type(readfile)~="function" or type(writefile)~="function" or type(isfile)~="function" then
-    warn("[ZeroXVN Scanner] A local client with file APIs is required."); return
+print("[ZeroXVN Scanner 2.2] Starting")
+if not Players.LocalPlayer then warn("[ZeroXVN Scanner] LocalPlayer not ready; run after joining."); return end
+if type(readfile)~="function" or type(writefile)~="function" or type(isfile)~="function" then
+    warn("[ZeroXVN Scanner] Missing file APIs: readfile="..type(readfile)..", writefile="..type(writefile)..", isfile="..type(isfile)); return
 end
 local global=type(getgenv)=="function" and getgenv() or shared
 if type(global.ZeroXVN_OvernightStop)=="function" then pcall(global.ZeroXVN_OvernightStop) end
@@ -123,7 +125,7 @@ local function readDatabase()
     return raw,data
 end
 local ok,raw,data=pcall(readDatabase)
-if not ok then warn("[ZeroXVN Scanner] Existing JSON is invalid; preserved. Rename it before restarting."); return end
+if not ok then warn("[ZeroXVN Scanner] Animation database could not be read; preserved:",raw); return end
 local lastWritten=raw
 if data then for _,r in ipairs(data) do merge(r,false) end end
 for _,r in ipairs(seeds) do merge(r,false) end
@@ -231,10 +233,10 @@ do
     if ok then
         mountLastWritten=raw
         if data then for _,row in ipairs(data) do mergeMount(row,false) end end
-        mountDirty=false
+        mountDirty=raw==nil
     else
         mountSafe=false
-        warn("[ZeroXVN Scanner] Invalid anchor file preserved. Rename it before restarting.")
+        warn("[ZeroXVN Scanner] Anchor database could not be read; preserved:",raw)
     end
 end
 local function saveMounts()
@@ -243,7 +245,7 @@ local function saveMounts()
     local ok,err=pcall(function()
         local existing=readMounts()
         assert(existing==mountLastWritten,"Anchor file changed externally")
-        local payload=HttpService:JSONEncode(mounts)
+        local payload=#mounts==0 and "[]" or HttpService:JSONEncode(mounts)
         assert(#payload<=MAX_BYTES,"Anchor size limit")
         if existing then
             writefile(ANCHOR_FILE..".bak",existing)
@@ -261,6 +263,12 @@ local function saveAll()
     local a=save()
     local b=saveMounts()
     return a and b
+end
+-- Initialize storage before optional server-hop and scanning setup.
+if not saveAll() then
+    warn("[ZeroXVN Scanner] Initial file save failed. Check executor file API support and previous warnings.")
+else
+    print("[ZeroXVN Scanner] Local files ready:",FILE,ANCHOR_FILE)
 end
 local canonical,canonicalParts={},{}
 local folders={Accessories="Accessories",Accessory="Accessories",Cloak="Cloaks",Cloaks="Cloaks",Outfits="Outfits",Shirt="Shirts",Pants="Pants"}
@@ -543,9 +551,12 @@ end)
 assetConnection=RS.DescendantAdded:Connect(function(obj)
     if obj:IsA("Animation") or obj.Name=="Assets" or obj.Name=="Customisation" or obj.Name=="Customization" then templatesDirty=true end
 end)
-hopConnection=TeleportService.TeleportInitFailed:Connect(function(player)
-    if running and hopping and player==Players.LocalPlayer then hopFailure("Teleport failed") end
+local hopEventOK,hopEvent=pcall(function()
+    return TeleportService.TeleportInitFailed:Connect(function(player)
+        if running and hopping and player==Players.LocalPlayer then hopFailure("Teleport failed") end
+    end)
 end)
+if hopEventOK then hopConnection=hopEvent else warn("[HOP] Failure event unavailable; timeout handling remains active.") end
 print("[ZeroXVN Scanner] Baseline:",#rows,"| Mounts:",#mounts,"| F8 to stop | No time limit")
 if not hopEnabled then warn("[HOP] Executor has no supported auto-resume function; scanning stays in this server.") end
 saveAll()
