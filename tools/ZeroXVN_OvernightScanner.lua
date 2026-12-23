@@ -1,4 +1,4 @@
--- ZeroXVN Overnight Scanner 2.2
+-- ZeroXVN Overnight Scanner 2.3
 -- Locally available cosmetic animation IDs and stable body-relative mounts.
 -- Public-server hopping only through normal client teleports; no bypass or anti-AFK.
 -- No maximum duration. F8 stops and saves. Auto-resume requires executor support.
@@ -19,7 +19,7 @@ local RS=game:GetService("ReplicatedStorage")
 local HttpService=game:GetService("HttpService")
 local UIS=game:GetService("UserInputService")
 local TeleportService=game:GetService("TeleportService")
-print("[ZeroXVN Scanner 2.2] Starting")
+print("[ZeroXVN Scanner 2.3] Starting")
 if not Players.LocalPlayer then warn("[ZeroXVN Scanner] LocalPlayer not ready; run after joining."); return end
 if type(readfile)~="function" or type(writefile)~="function" or type(isfile)~="function" then
     warn("[ZeroXVN Scanner] Missing file APIs: readfile="..type(readfile)..", writefile="..type(writefile)..", isfile="..type(isfile)); return
@@ -162,7 +162,7 @@ local bodyNames={Head=true,Torso=true,UpperTorso=true,LowerTorso=true,HumanoidRo
     LeftUpperArm=true,LeftLowerArm=true,RightUpperArm=true,RightLowerArm=true,
     LeftUpperLeg=true,LeftLowerLeg=true,RightUpperLeg=true,RightLowerLeg=true,
     ["Left Arm"]=true,["Right Arm"]=true,["Left Leg"]=true,["Right Leg"]=true}
-local categories={Accessories=true,Cloaks=true,Outfits=true,Shirts=true,Pants=true,Ambiguous=true}
+local categories={Blades=true,Accessories=true,Cloaks=true,Outfits=true,Shirts=true,Pants=true,Ambiguous=true}
 local function numbers(v,n,limit,positive)
     if type(v)~="table" or #v~=n then return false end
     for i=1,n do
@@ -178,11 +178,11 @@ local function normalizeMount(r)
     if type(r)~="table" or not safeName(r.accessory) or not categories[r.category] or not bodyNames[r.body]
         or (r.rig~="R6" and r.rig~="R15") or not pathSafe(r.root) or not pathSafe(r.attachedPart)
         or not numbers(r.cf,12,100,false) or not numbers(r.size,3,100,true) or not numbers(r.rootSize,3,100,true)
-        or not ({Weld=true,Motor6D=true,ManualWeld=true,WeldConstraint=true,RigidConstraint=true,Motor=true})[r.jointClass] then return nil end
+        or not ({Weld=true,Motor6D=true,ManualWeld=true,WeldConstraint=true,RigidConstraint=true,Motor=true,Template=true})[r.jointClass] then return nil end
     local out={accessory=r.accessory,category=r.category,rig=r.rig,body=r.body,root=r.root,
         attachedPart=r.attachedPart,cf=r.cf,size=r.size,rootSize=r.rootSize,jointClass=r.jointClass,
         jointName=r.jointClass,bodyIsPart0=r.bodyIsPart0==true,
-        evidence=r.evidence=="Observed joint rest transform" and r.evidence or "Active joint; stable body-relative transform"}
+        evidence=r.evidence=="Observed joint rest transform" and r.evidence or (r.category=="Blades" and r.evidence=="Template hand-relative transform" and r.evidence or "Active joint; stable body-relative transform")}
     for _,k in ipairs({"c0","c1","bindCF","modelRootCF"}) do
         if r[k]~=nil then if not numbers(r[k],12,100,false) then return nil end; out[k]=r[k] end
     end
@@ -271,7 +271,7 @@ else
     print("[ZeroXVN Scanner] Local files ready:",FILE,ANCHOR_FILE)
 end
 local canonical,canonicalParts={},{}
-local folders={Accessories="Accessories",Accessory="Accessories",Cloak="Cloaks",Cloaks="Cloaks",Outfits="Outfits",Shirt="Shirts",Pants="Pants"}
+local folders={Blades="Blades",Accessories="Accessories",Accessory="Accessories",Cloak="Cloaks",Cloaks="Cloaks",Outfits="Outfits",Shirt="Shirts",Pants="Pants"}
 local function rootKey(part,model)
     local segments={}
     local o=part
@@ -289,6 +289,27 @@ local function rootPart(model)
         if p and p:IsA("BasePart") then return p end
     end
     return model:IsA("Model") and model.PrimaryPart or nil
+end
+local function scanBladeTemplate(model)
+    for _,side in ipairs({"Left","Right"}) do
+        local hand=model:FindFirstChild(side.."Hand",true)
+        if hand then
+            local anchor=hand:IsA("BasePart") and hand or hand:FindFirstChild("Handle",true)
+            if anchor and anchor:IsA("BasePart") then
+                for _,p in ipairs(hand:GetDescendants()) do
+                    if p:IsA("BasePart") and (p.Name=="Handle" or p.Name:match("^Blade_%d+$")) then
+                        local row={accessory=model.Name,category="Blades",rig="R15",body=side.."Hand",
+                            root=rootKey(p,model),attachedPart=p.Name,cf={anchor.CFrame:ToObjectSpace(p.CFrame):GetComponents()},
+                            size={anchor.Size.X,anchor.Size.Y,anchor.Size.Z},rootSize={p.Size.X,p.Size.Y,p.Size.Z},
+                            jointClass="Template",bodyIsPart0=true,evidence="Template hand-relative transform",
+                            modelRoot=rootKey(anchor,model),modelRootSize={anchor.Size.X,anchor.Size.Y,anchor.Size.Z}}
+                        -- Anchor is a template handle when no actual hand part exists; not a live grip.
+                        mergeMount(row,true)
+                    end
+                end
+            end
+        end
+    end
 end
 local function scanTemplates()
     local root=RS:FindFirstChild("Assets")
@@ -332,6 +353,7 @@ local function scanTemplates()
             work+=1
             if work%300==0 then task.wait() end
         end
+        if names[model.Name]=="Blades" then pcall(scanBladeTemplate,model) end
         partKeys[model.Name]=keys
     end
     canonicalParts=partKeys
