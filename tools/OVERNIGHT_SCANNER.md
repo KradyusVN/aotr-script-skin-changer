@@ -1,4 +1,4 @@
-# ZeroXVN Overnight Scanner 2.0
+# ZeroXVN Overnight Scanner 2.1
 
 Indefinite local cosmetic metadata collection until F8, client exit, or an interruption. No anti-AFK, restriction bypass, gameplay changes, or account metadata uploads.
 
@@ -10,7 +10,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KradyusVN/aotr-script
 
 Start in a public Trade Central server. Animation tracks are sampled every second, cosmetic animators and joint anchors every five seconds, and template IDs every 30 seconds. Anchors require two consistent observations and use body-relative CFrame (translation and rotation), attachment sizes, joint/rest offsets and model root when observable. Template-only IDs do not establish playback permissions.
 
-The scanner attempts a different public server after 120 seconds using Roblox's public server list, excludes full/current/recent servers, and backs off to 240–900 seconds after failures. It uses normal TeleportService and requires an executor-provided queue-on-teleport function to restart in the next server. If unavailable, collection stays local. No authentication cookies or tokens are used. Recent server identifiers exist transiently in local teleport settings only, not in reports. F8 stops and saves; no AFK or disconnect prevention is included.
+The scanner attempts a different public server after 20 seconds using Roblox's public server list, excludes full/current/recent servers, and backs off to 240–900 seconds after failures. Actual rotation takes longer if loading, collection, saving or teleporting is still in progress. It uses normal TeleportService and requires an executor-provided queue-on-teleport function to restart in the next server. If unavailable, collection stays local. No authentication cookies or tokens are used. Recent server identifiers exist transiently in local teleport settings only, not in reports. F8 stops and saves; no AFK or disconnect prevention is included.
 
 Files in executor workspace:
 - AOTR_Overnight_Animations.json (44 existing IDs plus discoveries)
