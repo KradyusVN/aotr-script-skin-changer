@@ -1,4 +1,5 @@
 -- ZeroXVN Hub | AOT:R V7.10 | cosmetics and optional titan-grab input.
+-- V7.10 hotfix: reconcile native blade topology after temporary hand/skill swaps.
 -- V7.10: English interface and Misc titan-grab key automation with a saved 1-20 keys/s slider.
 -- V7.10: four primary sections, responsive grouped categories and compact settings cards.
 -- V7.10: editable persistent loadout names, legacy migration and separate rename/save actions.
@@ -971,7 +972,7 @@ local hiddenOwners={}
 local function clear(cat) local s = states[cat] if cat=="Auras" and auraFit.restoreOriginal then auraFit.restoreOriginal() end for p in pairs(s.hidden) do local h=hiddenOwners[p] if h then
 h.owners[cat]=nil if next(h.owners)==nil then if p.Parent then pcall(function() p.LocalTransparencyModifier=h.original end) end hiddenOwners[p]=nil end end end for _,r in ipairs(s.records) do
 if r.track then pcall(function() r.track:Stop(0); r.track:Destroy() end) end pcall(function() r.visual:Destroy() end) end table.clear(s.hidden) table.clear(s.records) s.rig = nil s.character = nil s.missing=nil
-s.attackHands=nil s.visualByTarget=nil s.buildItem=nil s.itemErrors=nil end
+s.attackHands=nil s.visualByTarget=nil s.bladeTargets=nil s.buildItem=nil s.itemErrors=nil end
 local function reset(cat) clear(cat) states[cat].selected = nil states[cat].retry=false states[cat].message = "Original restored" end
 local function hide(cat,p) local h = states[cat].hidden if not hiddenOwners[p] then hiddenOwners[p]={original=p.LocalTransparencyModifier,owners={}} end hiddenOwners[p].owners[cat]=true h[p]=true
 p.LocalTransparencyModifier = 1 end
@@ -1018,7 +1019,34 @@ if sh and th then return sh.CFrame,th.CFrame,"Handle alignment" end if gripS and
 if sh and gripT then return sh.CFrame,gripT,"Handle to grip (estimated)" end return nil,(ta or th) and (ta or th).CFrame or nil,"Original-piece fallback (adjustable)" end
 function bladeFit.transform(relative,v) return CFrame.new(v.x,v.y,v.z) *CFrame.Angles(math.rad(v.pitch),math.rad(v.yaw),math.rad(v.roll)) *CFrame.new(relative.Position*v.scale)*relative.Rotation end
 function bladeFit.rendered(target) local map=states.Blades.visualByTarget local visual=map and map[target] if visual and visual.Parent then return visual end return target end
-local function buildBlades(source,rig) local sState=states.Blades sState.visualByTarget={} for _,side in ipairs({"Left","Right"}) do local t=hand(rig,side)
+-- Track native weapon topology, independently of successful cosmetic clones.
+function bladeFit.liveHand(rig,side)
+ local t=hand(rig,side)
+ if not t then return nil end
+ -- A generic hand/skill prop with only a Handle is not a blade.
+ for _,p in ipairs(parts(t)) do if p.Name:match("^Blade_%d+$") then return t end end
+ return nil
+end
+function bladeFit.snapshot(rig)
+ local out={}
+ for _,side in ipairs({"Left","Right"}) do
+  local t=bladeFit.liveHand(rig,side)
+  if t then
+   out[t]=side
+   for _,p in ipairs(parts(t)) do
+    if p.Name:match("^Blade_%d+$") or p.Name=="Handle" then out[p]=side end
+   end
+  end
+ end
+ return out
+end
+function bladeFit.targetsChanged(old,current)
+ if not old then return true end
+ for obj,side in pairs(current) do if old[obj]~=side then return true end end
+ for obj,side in pairs(old) do if current[obj]~=side then return true end end
+ return false
+end
+local function buildBlades(source,rig) local sState=states.Blades sState.visualByTarget={} sState.bladeTargets=bladeFit.snapshot(rig) for _,side in ipairs({"Left","Right"}) do local t=bladeFit.liveHand(rig,side)
 local s=namedModel(source,side.."Hand") or namedModel(source,"LeftHand") or namedModel(source,"RightHand") if t and s then local sourceGrip,targetGrip,method=bladeFit.grips(s,t,side,source.Name)
 local adj=bladeFit.get(source.Name,side) for _,p in ipairs(parts(t)) do if p.Name:match("^Blade_%d+$") or p.Name=="Handle" then local template=getPart(s,p.Name) if template then
 local pivot=targetGrip or p.CFrame local rel=sourceGrip and sourceGrip:ToObjectSpace(template.CFrame) or pivot:ToObjectSpace(p.CFrame) local world=pivot*bladeFit.transform(rel,adj)
@@ -3187,6 +3215,9 @@ local learned=false if currentRoot and ch and settings.autoCapture then
 local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.10 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
 local stale=rootChanged or s.character~=ch or s.rig~=rig or (s.retry==true and os.clock()>=(s.retryAt or 0))
 if not stale then for _,r in ipairs(s.records) do if not r.target.Parent or not r.visual.Parent or not ch or not r.target:IsDescendantOf(ch) then stale=true; break end end end
+if not stale and cat=="Blades" and rig then
+ stale=bladeFit.targetsChanged(s.bladeTargets,bladeFit.snapshot(rig))
+end
 if not stale and cat=="Auras" and ch then local root=ch:FindFirstChild("HumanoidRootPart") if root then for _,r in ipairs(s.records) do if r.bodyAura and r.target~=root then stale=true; break end end
 end end if not stale and (cat=="Accessories" or cat=="Cloaks") and ch then if s.missing and os.clock()>=(s.retryAt or 0) then for name in pairs(s.missing) do if sourceFor(cat,name) then stale=true; break end end end
 if learned then stale=true end for _,r in ipairs(s.records) do if r.wingRig then local ref
