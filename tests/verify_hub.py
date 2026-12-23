@@ -21,6 +21,7 @@ from scroll_regressions import generate as scroll_tests
 from toji_regressions import generate as toji_tests
 from loadout_regressions import generate as loadout_tests
 from interface_regressions import generate as interface_tests
+from grab_regressions import generate as grab_tests
 
 
 def run(*args):
@@ -49,13 +50,13 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='zeroxvn-hub-tests-') as directory:
         output = Path(directory)
-        tests = [blade_tests(args.source, output), catalog_tests(args.source, output), *runtime_tests(args.source, output), widget_tests(args.source, output), efficiency_tests(args.source, output), grid_tests(args.source, output), scroll_tests(args.source, output), toji_tests(args.source, output), *loadout_tests(args.source, output), interface_tests(args.source, output)]
+        tests = [blade_tests(args.source, output), catalog_tests(args.source, output), *runtime_tests(args.source, output), widget_tests(args.source, output), efficiency_tests(args.source, output), grid_tests(args.source, output), scroll_tests(args.source, output), toji_tests(args.source, output), *loadout_tests(args.source, output), interface_tests(args.source, output), grab_tests(args.source, output)]
         tint = output / 'test_tint.luau'
         run(sys.executable, Path(__file__).with_name('build_tint_test.py'), args.source, tint)
         tests.append(tint)
         for test in tests:
             run(args.luau, test)
-    print('PASS: whole-file Luau compilation, embedded data, responsive navigation, named loadouts, blade visibility, compact grid, smooth scrolling, bounded thumbnails, color modes, Toji skin tones, widget dragging, persistence and cleanup.', flush=True)
+    print('PASS: whole-file Luau compilation, embedded data, English navigation, named loadouts, titan-grab input and speed slider, blade visibility, compact grid, smooth scrolling, bounded thumbnails, color modes, Toji skin tones, widget dragging, persistence and cleanup.', flush=True)
 
 
 if __name__ == '__main__':

@@ -10,7 +10,7 @@ block=s[s.index('cosmeticFit.colors={}'):s.index('function cosmeticFit.sanitize'
 select=s[s.index('function cosmeticFit.currentColors()'):s.index('function cosmeticFit.visibleMenu')]
 init='''\nlocal saved=0\nlocal function saveConfig() saved+=1 end\nlocal states={}\nfor _,cat in ipairs(cosmeticFit.colorUI.slots) do states[cat]={records={}} end\nlocal function accessoryList(v) return type(v)=="table" and v or (v and {v} or {}) end\n'''
 look_init='''
-local session={}
+local session={grabEscape={options={enabled=false,speed=8}}}
 local clothingScale=1.04 local wingAdjustments={} local wingPresets={} local presetWings={} local presetOffsets={}
 local bladeFit={adjustments={},sanitize=function(value) return value or {} end}
 local auraFit={adjustments={},sanitize=function(value) return value or {} end}

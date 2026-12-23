@@ -12,7 +12,7 @@ local UDim2={}
 function UDim2.new(xs,xo,ys,yo) return {X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}} end
 function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
 local Enum={UserInputType={MouseButton1="MouseButton1",MouseButton2="MouseButton2",MouseMovement="MouseMovement",Touch="Touch",Keyboard="Keyboard",Gamepad1="Gamepad1"}}
-local session={widgetPositions={}}
+local session={widgetPositions={},grabEscape={options={enabled=false,speed=8}}}
 function session.finite(n) return type(n)=="number" and n==n and math.abs(n)<math.huge end
 local viewport=point(800,600)
 local windowUI={viewport=function() return viewport end}

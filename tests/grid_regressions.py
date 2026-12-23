@@ -170,7 +170,7 @@ check(tab=="Cloaks" and cosmeticFit.expanded.Cloaks and search.Text=="" and list
 click(row,"Remove"); check(actions[#actions][1]=="reset" and actions[#actions][2]=="Cloaks","single-selection remove resets its category")
 catalogRow("Blades","Kazeshini",group)
 local warned=false
-for _,o in ipairs(group.items[4].row.children) do if o.Text and string.find(o.Text,"En proceso",1,true) then warned=true end end
+for _,o in ipairs(group.items[4].row.children) do if o.Text and string.find(o.Text,"In progress",1,true) then warned=true end end
 check(warned,"Kazeshini card displays the in-progress warning")
 catalogRow("Accessories","Missing",group)
 local actionCount=#actions; click(group.items[5].row,"Missing")
