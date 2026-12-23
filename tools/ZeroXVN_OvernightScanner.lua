@@ -152,7 +152,12 @@ local function scanTemplates()
     if not root then canonical={}; return end
     local names={}
     local templates={}
-    for _,parent in ipairs({root,root:FindFirstChild("Customisation"),root:FindFirstChild("Customization")}) do
+    local parents={root}
+    for _,name in ipairs({"Customisation","Customization"}) do
+        local folder=root:FindFirstChild(name)
+        if folder then parents[#parents+1]=folder end
+    end
+    for _,parent in ipairs(parents) do
         for _,folder in ipairs(folders) do
             local f=parent:FindFirstChild(folder)
             if f then
