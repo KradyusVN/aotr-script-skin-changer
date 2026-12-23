@@ -1,4 +1,4 @@
--- ZeroXVN Overnight Scanner 2.3
+-- ZeroXVN Overnight Scanner 2.4
 -- Locally available cosmetic animation IDs and stable body-relative mounts.
 -- Public-server hopping only through normal client teleports; no bypass or anti-AFK.
 -- No maximum duration. F8 stops and saves. Auto-resume requires executor support.
@@ -19,7 +19,7 @@ local RS=game:GetService("ReplicatedStorage")
 local HttpService=game:GetService("HttpService")
 local UIS=game:GetService("UserInputService")
 local TeleportService=game:GetService("TeleportService")
-print("[ZeroXVN Scanner 2.3] Starting")
+print("[ZeroXVN Scanner 2.4] Starting")
 if not Players.LocalPlayer then warn("[ZeroXVN Scanner] LocalPlayer not ready; run after joining."); return end
 if type(readfile)~="function" or type(writefile)~="function" or type(isfile)~="function" then
     warn("[ZeroXVN Scanner] Missing file APIs: readfile="..type(readfile)..", writefile="..type(writefile)..", isfile="..type(isfile)); return
@@ -271,6 +271,7 @@ else
     print("[ZeroXVN Scanner] Local files ready:",FILE,ANCHOR_FILE)
 end
 local canonical,canonicalParts={},{}
+local bladeSignatures={}
 local folders={Blades="Blades",Accessories="Accessories",Accessory="Accessories",Cloak="Cloaks",Cloaks="Cloaks",Outfits="Outfits",Shirt="Shirts",Pants="Pants"}
 local function rootKey(part,model)
     local segments={}
@@ -289,6 +290,11 @@ local function rootPart(model)
         if p and p:IsA("BasePart") then return p end
     end
     return model:IsA("Model") and model.PrimaryPart or nil
+end
+local function bladeSignature(p)
+    if p:IsA("MeshPart") and p.MeshId~="" then return p.Name.."|"..p.MeshId.."|"..p.TextureID end
+    local mesh=p:FindFirstChildOfClass("SpecialMesh")
+    if mesh and mesh.MeshId~="" then return p.Name.."|"..mesh.MeshId.."|"..mesh.TextureId end
 end
 local function scanBladeTemplate(model)
     for _,side in ipairs({"Left","Right"}) do
@@ -315,6 +321,7 @@ local function scanTemplates()
     local root=RS:FindFirstChild("Assets")
     if not root then canonical={}; canonicalParts={}; return end
     local names,partKeys={},{}
+    local signatures={}
     local templates={}
     local parents={root}
     for _,name in ipairs({"Customisation","Customization"}) do
@@ -349,14 +356,23 @@ local function scanTemplates()
             if not running then return end
             if obj:IsA("Animation") then
                 merge({accessory=model.Name,id=obj.AnimationId,evidence="template",length=0,speed=1},true)
-            elseif obj:IsA("BasePart") then keys[rootKey(obj,model)]=true end
+            elseif obj:IsA("BasePart") then
+                local key=rootKey(obj,model); keys[key]=true
+                if names[model.Name]=="Blades" then
+                    local sig=bladeSignature(obj)
+                    if sig then
+                        local list=signatures[sig] or {}; signatures[sig]=list
+                        list[#list+1]={name=model.Name,key=key,size=obj.Size}
+                    end
+                end
+            end
             work+=1
             if work%300==0 then task.wait() end
         end
         if names[model.Name]=="Blades" then pcall(scanBladeTemplate,model) end
         partKeys[model.Name]=keys
     end
-    canonicalParts=partKeys
+    canonicalParts=partKeys; bladeSignatures=signatures
 end
 local function cosmeticModel(obj,ch)
     local n=obj
@@ -395,13 +411,26 @@ local function observeMount(j,ch,current)
     if enabledOK and enabled==false then return end
     local body,inner=abody and a or b,abody and b or a
     local model=cosmeticModel(inner,ch)
-    if not model or body:IsDescendantOf(model) then return end
-    local key=rootKey(inner,model)
-    local keys=canonicalParts[model.Name]
-    if not keys or not key or not keys[key] then return end
+    if model and body:IsDescendantOf(model) then return end
+    local name=model and model.Name
+    local key=model and rootKey(inner,model)
+    local keys=name and canonicalParts[name]
+    if not keys or not key or not keys[key] then
+        if body.Name~="LeftHand" and body.Name~="RightHand" then return end
+        local sig=bladeSignature(inner)
+        local match=nil
+        for _,candidate in ipairs(sig and bladeSignatures[sig] or {}) do
+            if (candidate.size-inner.Size).Magnitude<=.08 then
+                if match and (match.name~=candidate.name or match.key~=candidate.key) then return end
+                match=candidate
+            end
+        end
+        if not match then return end
+        name=match.name; key=match.key; model=inner; keys=canonicalParts[name]
+    end
     local cf=body.CFrame:ToObjectSpace(inner.CFrame)
     if cf.Position.Magnitude>50 then return end
-    local row={accessory=model.Name,category=canonical[model.Name],rig=ch:FindFirstChild("UpperTorso") and "R15" or "R6",
+    local row={accessory=name,category=canonical[name],rig=ch:FindFirstChild("UpperTorso") and "R15" or "R6",
         body=body.Name,root=key,attachedPart=inner.Name,cf={cf:GetComponents()},size=vector(body.Size),rootSize=vector(inner.Size),
         jointClass=j.ClassName,jointName=j.ClassName,bodyIsPart0=abody,evidence="Active joint; stable body-relative transform"}
     local c0,c1
@@ -414,7 +443,7 @@ local function observeMount(j,ch,current)
         row.cf={cf:GetComponents()}; row.c0={c0:GetComponents()}; row.c1={c1:GetComponents()}; row.bindCF=row.cf
         row.evidence="Observed joint rest transform"
     end
-    local root=rootPart(model)
+    local root=model~=inner and rootPart(model) or nil
     local rootCF=nil
     if root then
         local rootID=rootKey(root,model)
