@@ -1,25 +1,27 @@
--- ZeroXVN Hub | AOT:R V7.1 | local cosmetic visualization only.
+-- ZeroXVN Hub | AOT:R V7.2 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V7.1: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
+-- V7.2: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V7.1: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V7.2: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V7.1: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
+-- V7.2: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
 -- Body aura volume is calibrated once per root, not recentered on animated poses.
--- V7.1: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
+-- V7.2: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
 -- No native gameplay particles, fog, hitboxes, physics, network state, FPS unlocker or engine flags changed.
--- V7.1: responsive grouped top navigation, global cosmetic search, resizable window and embedded user-supplied launcher icon.
+-- V7.2: responsive grouped top navigation, global cosmetic search, resizable window and embedded user-supplied launcher icon.
 -- Toji pants foot preservation and earlier visual settings are retained.
 -- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
 -- Only authorized/available local models and normal animation loading; no server state edits.
 -- Reuses the V6.0 configuration schema and path intentionally.
 -- Preserves learned anchors and migrates legacy selection keys.
--- Compact distribution; V7.1 removes the startup Assets requirement and supports late-loading compatible AOT:R places.
+-- Compact distribution; V7.2 removes the startup Assets requirement and supports late-loading compatible AOT:R places.
 -- No PlaceId whitelist. Missing local models stay unavailable; no teleport, injection, asset permission bypass or remote requests are added.
+-- V7.2: saved per-garment local RGB/hex tint, original-color reset, 3D color preview and optional Customization-menu companion.
+-- Native menu detection is best-effort; no native inventory entries, preview avatar or purchase/color remotes are modified.
 local Players = game:GetService("Players") local RS = game:GetService("ReplicatedStorage") local RunService = game:GetService("RunService") local UIS = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService") local player=Players.LocalPlayer
 local clientDeadline=os.clock()+30
@@ -47,7 +49,7 @@ add({"Customisation","Outfits"},"Attire / ",true) end return entries,roots end
 local function sourceFor(cat,name) local entries=catalog(cat) return entries[name] end local overlay = Instance.new("Folder") overlay.Name = "LocalBladePreview" overlay.Parent = workspace
 local states = {} for _,cat in ipairs(categories) do states[cat] = {records={}, hidden={}, selected=nil, message="Not selected"} end local accessoryAnchor = "Auto"
 local anchors = {"Auto", "Head", "UpperTorso", "LowerTorso", "LeftHand", "RightHand"}
-local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true,hideOriginalBladeAura=true,contributionScanner=false}
+local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true,hideOriginalBladeAura=true,contributionScanner=false,clothingColorDock=true}
 local performance={ options={shadows=false,postEffects=false,thumbnails=false,lightMenu=false,particles=1,hud=false,time="Original",sky="Original"}, times={"Original","Dawn","Day","Sunset","Night"},
 hours={Dawn=6.5,Day=12,Sunset=18,Night=0}, skies={"Original","Clear","Cloudy","Overcast"}, clouds={Clear={Cover=.05,Density=.15},Cloudy={Cover=.65,Density=.45},Overcast={Cover=.94,Density=.65}},
 lighting=game:GetService("Lighting"), overrides={},fps=0,frames=0,seconds=0,nextSync=0,nextMenuCheck=0,nextThumbnail=0,failures=0 }
@@ -115,6 +117,76 @@ function auraFit.reset(name) local row=auraFit.adjustments[name] if not row then
 else row[auraFit.side]=nil end if next(row)==nil then auraFit.adjustments[name]=nil end end local cosmeticFit={adjustments={},expanded={},focus={},accessoryExpanded={},supported={
 Outfits=true,Shirts=true,Pants=true,Accessories=true,ODM=true,Canisters=true,Cloaks=true }} cosmeticFit.bounds={ scale={.25,4,1,.1},x={-5,5,0,.1},y={-5,5,0,.1},z={-5,5,0,.1},
 pitch={-180,180,0,15},yaw={-180,180,0,15},roll={-180,180,0,15} }
+cosmeticFit.colors={}
+cosmeticFit.colorOriginals=setmetatable({},{__mode="k"})
+cosmeticFit.colorUI={nextCheck=0,manual=false,open=false,slots={"Outfits","Shirts","Pants"},cat="Outfits"}
+function cosmeticFit.hex(value)
+ if type(value)~="string" then return nil end
+ local h=value:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+ return h and "#"..h:upper() or nil
+end
+function cosmeticFit.colorValue(hex)
+ local h=cosmeticFit.hex(hex)
+ if not h then return nil end
+ return Color3.fromRGB(tonumber(h:sub(2,3),16),tonumber(h:sub(4,5),16),tonumber(h:sub(6,7),16))
+end
+function cosmeticFit.colorHex(color)
+ return string.format("#%02X%02X%02X",math.round(color.R*255),math.round(color.G*255),math.round(color.B*255))
+end
+function cosmeticFit.loadColors(data)
+ if type(data)~="table" then return end
+ for _,cat in ipairs(cosmeticFit.colorUI.slots) do
+  local row=data[cat]
+  if type(row)=="table" then
+   local clean={} local count=0
+   for name,value in pairs(row) do
+    local h=cosmeticFit.hex(value)
+    if type(name)=="string" and #name<=200 and h and count<2000 then clean[name]=h; count+=1 end
+   end
+   cosmeticFit.colors[cat]=clean
+  end
+ end
+end
+function cosmeticFit.getColor(cat,name)
+ local row=cosmeticFit.colors[cat]
+ return row and row[name] or nil
+end
+function cosmeticFit.tintPart(p,hex)
+ if not p:IsA("BasePart") or p.Transparency>=.99 then return end
+ local original=cosmeticFit.colorOriginals[p]
+ if not original then
+  if not hex then return end
+  original={part=p.Color}
+  local surface=p:FindFirstChildOfClass("SurfaceAppearance")
+  if surface then
+   local ok,value=pcall(function() return surface.Color end)
+   if ok and typeof(value)=="Color3" then original.surface=surface; original.surfaceColor=value end
+  end
+  local mesh=p:FindFirstChildOfClass("SpecialMesh")
+  if mesh and mesh.MeshType==Enum.MeshType.FileMesh and mesh.TextureId~="" then
+   original.mesh=mesh; original.vertex=mesh.VertexColor
+  end
+  cosmeticFit.colorOriginals[p]=original
+ end
+ -- Assign a tint from the original values, never multiply successive edits.
+ local color=cosmeticFit.colorValue(hex)
+ p.Color=original.part
+ if original.surface and original.surface.Parent then pcall(function() original.surface.Color=original.surfaceColor end) end
+ if original.mesh and original.mesh.Parent then original.mesh.VertexColor=original.vertex end
+ if not color then return end
+ if original.surface and original.surface.Parent then
+  local ok=pcall(function() original.surface.Color=color end)
+  if ok then return end
+ end
+ if original.mesh and original.mesh.Parent then
+  original.mesh.VertexColor=Vector3.new(color.R,color.G,color.B)
+ else p.Color=color end
+end
+function cosmeticFit.tintRecord(r,hex)
+ if r.keepUnadjusted or r.preservedFoot or not r.visual or not r.visual.Parent then return end
+ if r.visual:IsA("BasePart") then cosmeticFit.tintPart(r.visual,hex)
+ else for _,p in ipairs(r.visual:GetDescendants()) do if p:IsA("BasePart") then cosmeticFit.tintPart(p,hex) end end end
+end
 function cosmeticFit.sanitize(v) local out={} for key,b in pairs(cosmeticFit.bounds) do local n=type(v)=="table" and v[key] or nil
 if type(n)~="number" or n~=n or math.abs(n)==math.huge then n=b[3] end out[key]=math.clamp(n,b[1],b[2]) end return out end
 function cosmeticFit.get(cat,name) local row=cosmeticFit.adjustments[cat] return cosmeticFit.sanitize(row and row[name]) end
@@ -142,7 +214,7 @@ local ok,raw=pcall(readfile,configPath) if not ok then ok,raw=pcall(readfile,v59
 if not ok then ok,raw=pcall(readfile,previousConfigPath) end if not ok then ok,raw=pcall(readfile,v56ConfigPath) end if not ok then ok,raw=pcall(readfile,v55ConfigPath) end
 if not ok then ok,raw=pcall(readfile,v54ConfigPath) end if not ok then ok,raw=pcall(readfile,legacyConfigPath) end if ok then
 local decoded,data=pcall(function() return HttpService:JSONDecode(raw) end) if decoded and type(data)=="table" then if type(data.settings)=="table" then
-for k,v in pairs(settings) do if type(data.settings[k])=="boolean" then settings[k]=data.settings[k] end end end performance.load(data.performance)
+for k,v in pairs(settings) do if type(data.settings[k])=="boolean" then settings[k]=data.settings[k] end end end performance.load(data.performance) cosmeticFit.loadColors(data.clothingColors)
 if data.version~=6.0 and data.version~=5.9 then settings.previewBeforeEquip=false end
 if data.version~=6.0 and data.version~=5.9 and data.version~=5.8 and data.version~=5.7 and data.version~=5.6 then settings.sortByValue=true end if type(data.anchorMemory)=="table" then
 for k,v in pairs(data.anchorMemory) do if type(k)=="string" and #k<=400 and validAnchor(v) then local prefix,suffix=k:match("^([^|]+)(|.*)$")
@@ -167,7 +239,7 @@ local function snapshot() local out={} for _,cat in ipairs(categories) do local 
 end
 local function saveConfig(force) if not force and not settings.autoSave then return end if not canPersist then storageStatus="Session only: storage unavailable"; return end
 local ok,err=pcall(function()
-writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,windowSize=savedSize,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments,performance=performance.options}))
+writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,windowSize=savedSize,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments,clothingColors=cosmeticFit.colors,performance=performance.options}))
 end) storageStatus=ok and "Settings saved" or ("Save error: "..tostring(err)) end local closed = false local connections = {}
 local function connect(signal, fn) local c = signal:Connect(fn) table.insert(connections,c) return c end local hiddenOwners={}
 local function clear(cat) local s = states[cat] if cat=="Auras" and auraFit.restoreOriginal then auraFit.restoreOriginal() end for p in pairs(s.hidden) do local h=hiddenOwners[p] if h then
@@ -246,7 +318,7 @@ if not found then for _,m in ipairs(ch:GetChildren()) do if (m:IsA("Model") or m
 if cosmeticFit.footSide(p,m)==name and visible(p) then found=true; break end end end if found then break end end end local mesh=foot:FindFirstChildOfClass("SpecialMesh")
 local actualMesh=(foot:IsA("MeshPart") and foot.MeshId~="") or (mesh and mesh.MeshType==Enum.MeshType.FileMesh and mesh.MeshId~="") if not found and actualMesh then local v=cleanClone(foot) if v then
 v.Name="Preview_Preserved_"..name v.Transparency=0; v.LocalTransparencyModifier=0 addRecord(cat,v,foot,CFrame.new(),false,0) local r=states[cat].records[#states[cat].records] r.keepUnadjusted=true
-r.preservedFoot=true end elseif not found then warn("[V7.1 Toji] No visible foot mesh available for",name) end end end end
+r.preservedFoot=true end elseif not found then warn("[V7.2 Toji] No visible foot mesh available for",name) end end end end
 local function hideOutfit(ch,covered,cat,keepFeet) local known={} for clothingCat in pairs(clothingCats) do for _,entry in pairs(catalog(clothingCat)) do known[normalized(entry.object.Name)]=true end
 end for _,m in ipairs(ch:GetChildren()) do if m:IsA("Model") and known[normalized(m.Name)] then for _,g in ipairs(m:GetChildren()) do
 if covered[g.Name] and (g:IsA("Model") or g:IsA("Folder") or g:IsA("BasePart")) then for _,p in ipairs(parts(g)) do if not (keepFeet and cosmeticFit.footSide(p,m)) then hide(cat,p) end end end end end
@@ -552,12 +624,12 @@ if target and target:IsDescendantOf(ch) then local cf=target.CFrame:ToObjectSpac
 local last=accessoryRig.samples[root] if last and last.target==target and last.key==key and not last.locked and accessoryRig.sameFrame(last.cf,cf) then local old=anchorMemory[key]
 local value={body=target.Name,root=accessoryRig.rootKey(source,sourceRoot),cf={cf:GetComponents()},size={target.Size.X,target.Size.Y,target.Size.Z}}
 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
-anchorMemory[key]=value changed=true print("[V7.1 AutoCapture]",source.Name,target.Name,"Observed transform recorded") end if validAnchor(value) then
+anchorMemory[key]=value changed=true print("[V7.2 AutoCapture]",source.Name,target.Name,"Observed transform recorded") end if validAnchor(value) then
 accessoryRig.samples[root]={target=target,key=key,cf=cf,locked=true} end end local current=accessoryRig.samples[root]
 if not current or not current.locked or current.target~=target or current.key~=key then accessoryRig.samples[root]={target=target,key=key,cf=cf} end end end end end end end return changed end
 accessoryRig.dbAnimations={} accessoryRig.dbMounts={} accessoryRig.mountIndex={}
 function accessoryRig.readRows(path) if type(readfile)~="function" then return {} end local ok,raw=pcall(readfile,path) if not ok or type(raw)~="string" then return {} end
-local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end) if not decoded or type(rows)~="table" then warn("[V7.1] Invalid database",path); return {} end return rows end
+local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end) if not decoded or type(rows)~="table" then warn("[V7.2] Invalid database",path); return {} end return rows end
 function accessoryRig.validNumbers(a,n,limit) if type(a)~="table" or #a~=n then return false end for i=1,n do local x=a[i] if type(x)~="number" or x~=x or math.abs(x)>limit then return false end end
 return true end
 function accessoryRig.ingest() for _,a in ipairs(accessoryRig.readRows("AOTR_AnimationDatabase.json")) do if type(a)=="table" and type(a.accessory)=="string" and type(a.id)=="string"
@@ -600,9 +672,9 @@ function accessoryRig.startOriginal(r) if r.track or r.clipAttempted or not acce
 local observed=accessoryRig.animationData(r.sourceName) if observed then candidate=Instance.new("Animation") candidate.Name="ObservedOriginalAnimation" candidate.AnimationId=observed.id
 candidate.Parent=r.visual end if not candidate then r.mode=reason; return end r.originalAnimationId=candidate.AnimationId
 local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end) if not ok or not track then r.mode="Static: original clip unavailable"
-warn("[V7.1 Original Animation]",r.sourceName,track) return end local played,err=pcall(function() if observed then track.Looped=observed.looped~=false if type(observed.priority)=="string" then
+warn("[V7.2 Original Animation]",r.sourceName,track) return end local played,err=pcall(function() if observed then track.Looped=observed.looped~=false if type(observed.priority)=="string" then
 local valid,p=pcall(function() return Enum.AnimationPriority[observed.priority] end) if valid and p then track.Priority=p end end track:Play(.15,1,observed.speed) else track:Play(.15) end end)
-if not played then pcall(function() track:Destroy() end) r.mode="Static: original clip could not play" warn("[V7.1 Original Animation]",r.sourceName,err) return end
+if not played then pcall(function() track:Destroy() end) r.mode="Static: original clip could not play" warn("[V7.2 Original Animation]",r.sourceName,err) return end
 r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading" end
 local function buildWings(source,ch,cat,generic) local torso=ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
 local originalRoot=generic and accessoryRig.root(source) or (findWingRoot(source) or getPart(source)) if not torso or not originalRoot then return false end
@@ -627,10 +699,10 @@ local function visit(start,owner) if seen[start] then return end seen[start]=tru
 local extras,extraByRoot={},{} if not preset then for _,p in ipairs(parts(source)) do local m=observed[p] if m and p~=originalRoot then
 local copy=accessoryRig.uniquePart(cloned,nil,accessoryRig.rootKey(source,p)) if copy and not seen[copy] then local extra={root=copy,target=m.target,offset=m.offset}
 table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy) elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-warn("[V7.1 Mount] Connected component has another body attachment",source.Name,p.Name) end end end end for _,p in ipairs(allParts) do if not seen[p] then local w=Instance.new("Weld")
+warn("[V7.2 Mount] Connected component has another body attachment",source.Name,p.Name) end end end end for _,p in ipairs(allParts) do if not seen[p] then local w=Instance.new("Weld")
 w.Name="PreviewInternalWeld"; w.Part0=root; w.Part1=p w.C0=relative[p]; w.Parent=root visit(p,root) end end local fitName=states[cat].buildItem or source.Name
 local adjustment=cosmeticFit.get(cat,fitName) model.PrimaryPart=root local scaleFailed=false if adjustment.scale~=1 then local ok=pcall(function() model:ScaleTo(model:GetScale()*adjustment.scale) end)
-if ok then relative=wingRestFrames(model,root) else adjustment.scale=1 scaleFailed=true warn("[V7.1 Visual fit] Model scale unavailable:",source.Name) end end
+if ok then relative=wingRestFrames(model,root) else adjustment.scale=1 scaleFailed=true warn("[V7.2 Visual fit] Model scale unavailable:",source.Name) end end
 local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
 local world=wingWorld(torso,r) for _,p in ipairs(allParts) do local extra=extraByRoot[component[p]]
 if extra then p.CFrame=extra.target.CFrame*cosmeticFit.transform(extra.offset,adjustment)*relative[extra.root]:Inverse()*relative[p] else p.CFrame=world*relative[p] end end
@@ -643,7 +715,7 @@ if obj:IsA("Bone") or obj:IsA("Motor6D") then table.insert(r.restJoints,{joint=o
 destKeys[key]=obj end end for key,obj in pairs(destKeys) do local match=not duplicate[key] and referenceJoints[key] if match then table.insert(r.posePairs,{dst=obj,src=match}) end end
 if not accessoryRig.animated(r) then r.mode="Static: animation disabled" elseif #r.posePairs>0 and #r.posePairs==#r.restJoints then r.mode="Observed original pose" else accessoryRig.startOriginal(r)
 end if r.isWing and settings.replaceWings then for _,obj in ipairs(ch:GetChildren()) do if (obj:IsA("Model") or obj:IsA("Accessory")) and isWings(obj.Name) then
-for _,p in ipairs(parts(obj)) do hide(cat,p) end end end end print("[V7.1 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs) return true end
+for _,p in ipairs(parts(obj)) do hide(cat,p) end end end end print("[V7.2 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs) return true end
 local function buildAccessory(source,ch,cat) if cat=="Accessories" and isWings(source.Name) then return buildWings(source,ch,cat) end if cat=="Accessories" or cat=="Cloaks" then
 local animated=accessoryRig.animationData(source.Name) or accessoryRig.isTail(source.Name) or source:FindFirstChildWhichIsA("Bone",true)
 or source:FindFirstChildWhichIsA("Motor6D",true) or source:FindFirstChildWhichIsA("AnimationController",true) local sourceRoot=accessoryRig.root(source)
@@ -777,7 +849,7 @@ function cosmeticFit.finish(cat,name,first) if not cosmeticFit.supported[cat] th
 r.fitName=name if not r.wingRig and not r.keepUnadjusted and not cosmeticFit.neutral(adj) then r.cosmeticAdjustment=adj if adj.scale~=1 then r.visual.Size=r.visual.Size*adj.scale
 local mesh=r.visual:FindFirstChildOfClass("SpecialMesh") if mesh and mesh.MeshType==Enum.MeshType.FileMesh then mesh.Scale=mesh.Scale*adj.scale mesh.Offset=mesh.Offset*adj.scale end
 for _,obj in ipairs(r.visual:GetDescendants()) do if obj:IsA("ParticleEmitter") then obj.Size=auraAttack.scaleSequence(obj.Size,adj.scale) end end end if r.fitPivot and r.fitPivot.Parent then
-r.fitBaseOffset=r.offset else r.offset=cosmeticFit.transform(r.offset,adj) end r.visual.CFrame=cosmeticFit.rigidWorld(r) end end end
+r.fitBaseOffset=r.offset else r.offset=cosmeticFit.transform(r.offset,adj) end r.visual.CFrame=cosmeticFit.rigidWorld(r) end if clothingCats[cat] then cosmeticFit.tintRecord(r,cosmeticFit.getColor(cat,name)) end end end
 function cosmeticFit.destroyRecord(r) if r.track then pcall(function() r.track:Stop(0); r.track:Destroy() end) end if r.visual then r.visual:Destroy() end end
 function cosmeticFit.appendAccessory(ch,item) local st=states.Accessories local entry=sourceFor("Accessories",item) if not entry then return false,"Model unavailable here" end
 local first=#st.records+1 local previousHidden=table.clone(st.hidden) local previousChildren={} for _,obj in ipairs(overlay:GetChildren()) do previousChildren[obj]=true end
@@ -785,7 +857,7 @@ local previousItem=st.buildItem st.buildItem=item local ok,built=pcall(function(
 cosmeticFit.finish("Accessories",item,first) return true end) st.buildItem=previousItem if ok and built then return true,first end for i=#st.records,first,-1 do
 cosmeticFit.destroyRecord(st.records[i]) table.remove(st.records,i) end for _,obj in ipairs(overlay:GetChildren()) do if not previousChildren[obj] then obj:Destroy() end end
 for p in pairs(st.hidden) do if not previousHidden[p] then local h=hiddenOwners[p] if h then h.owners.Accessories=nil if next(h.owners)==nil then
-if p.Parent then p.LocalTransparencyModifier=h.original end hiddenOwners[p]=nil end end st.hidden[p]=nil end end if not ok then warn("[V7.1 Accessory fit]",item,tostring(built)) end
+if p.Parent then p.LocalTransparencyModifier=h.original end hiddenOwners[p]=nil end end st.hidden[p]=nil end end if not ok then warn("[V7.2 Accessory fit]",item,tostring(built)) end
 return false,ok and "No compatible parts" or "Model could not be rebuilt" end
 function cosmeticFit.accessoryMessage() local st=states.Accessories local built={} for _,r in ipairs(st.records) do if r.fitName and r.visual.Parent then built[r.fitName]=true end end local count=0
 for _ in pairs(built) do count+=1 end local failed=0 for _ in pairs(st.itemErrors or {}) do failed+=1 end
@@ -892,7 +964,7 @@ panel.Position=UDim2.fromOffset(x,y) end
 function windowUI.saveBounds() if not windowUI.maximized then savedPosition={x=windowUI.x,y=windowUI.y} savedSize={w=windowUI.w,h=windowUI.h} end saveConfig(false) end fit()
 local title=text(panel,"TextLabel","ZeroXVN Hub",UDim2.fromOffset(14,5),UDim2.new(1,-138,0,29))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=19; title.Font=Enum.Font.GothamBold; title.Active=true
-local sub=text(panel,"TextLabel","V7.1  |  J: open / minimize",UDim2.fromOffset(15,32),UDim2.new(1,-144,0,17),C.muted) sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
+local sub=text(panel,"TextLabel","V7.2  |  J: open / minimize",UDim2.fromOffset(15,32),UDim2.new(1,-144,0,17),C.muted) sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-109,0,10),UDim2.fromOffset(30,30),Color3.fromRGB(31,24,8),Color3.fromRGB(241,194,55))
 local close=text(panel,"TextButton","X",UDim2.new(1,-37,0,10),UDim2.fromOffset(30,30),C.text,C.remove)
 windowUI.maximize=text(panel,"TextButton","[]",UDim2.new(1,-73,0,10),UDim2.fromOffset(30,30),C.text,C.equip) minimize.TextSize=20; close.TextSize=17; windowUI.maximize.TextSize=15
@@ -927,11 +999,12 @@ local a,b,c,d=lookup[encoded:byte(i)],lookup[encoded:byte(i+1)],lookup[encoded:b
 output[#output+1]=string.char(math.floor(n/65536)%256) if c then output[#output+1]=string.char(math.floor(n/256)%256) end if d then output[#output+1]=string.char(n%256) end end end
 local png=table.concat(output) if #png~=2186 then return false end local ok,path=pcall(function() local file="AOTR_HubIcon_v7_0.png" writefile(file,png) return asset(file) end)
 if ok and type(path)=="string" and path~="" then windowUI.launcher.Image=path windowUI.launcherFallback.Visible=false return true end return false end local iconOK,iconLoaded=pcall(windowUI.loadIcon)
-if not iconOK or not iconLoaded then warn("[V7.1 UI] Custom image unavailable; using K launcher. J still works.") end
+if not iconOK or not iconLoaded then warn("[V7.2 UI] Custom image unavailable; using K launcher. J still works.") end
 performance.hud=text(gui,"TextLabel","FPS: --",UDim2.new(1,-126,0,12),UDim2.fromOffset(112,28),C.text,C.button) performance.hud.Visible=performance.options.hud
 performance.hud.Font=Enum.Font.GothamBold performance.hud.TextSize=14 local tab="Accessories" local settingsTab="Settings & Misc" local performanceTab="FPS & Weather" local buttons={}
 local closePreview local cursorState=nil
 local function setVisible(visible) panel.Visible=visible windowUI.launcher.Visible=not visible and not closed close.Modal=visible if visible then fit()
+local editor=cosmeticFit.colorUI if editor.panel then editor.open=false; editor.manual=false; editor.panel.Visible=false; editor.dock.Visible=false end
 if not cursorState then cursorState={icon=UIS.MouseIconEnabled,behavior=UIS.MouseBehavior} end UIS.MouseIconEnabled=true UIS.MouseBehavior=Enum.MouseBehavior.Default else
 search:ReleaseFocus(); if closePreview then closePreview() end if cursorState then UIS.MouseIconEnabled=cursorState.icon
 if UIS.MouseBehavior==Enum.MouseBehavior.Default then UIS.MouseBehavior=cursorState.behavior end cursorState=nil end end end
@@ -954,7 +1027,7 @@ local function signature(cat)
  if windowUI.searchAll and search.Text~="" then local all={} for _,c in ipairs(categories) do all[#all+1]=c.."\n"..categorySignature(c) end
  return rootState..table.concat(all,"\n") end return rootState..categorySignature(cat)
 end
-local function diagnostic() print("===== ZeroXVN Hub V7.1 DIAGNOSTIC =====") print("PlaceId",game.PlaceId) print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
+local function diagnostic() print("===== ZeroXVN Hub V7.2 DIAGNOSTIC =====") print("PlaceId",game.PlaceId) print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
 for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end for key,value in pairs(anchorMemory) do print("  LEARNED ANCHOR",key,value.body,table.unpack(value.cf)) end
 for _,cat in ipairs(categories) do local entries,roots=catalog(cat) local count=0; for _ in pairs(entries) do count+=1 end print(cat,"MODELS",count,"STATUS",states[cat].message)
 if #roots==0 then print("  No folders found") end for _,root in ipairs(roots) do print("  FOLDER",root:GetFullName(),"CHILDREN",#root:GetChildren()) local classes={}
@@ -970,6 +1043,208 @@ if r.wingRig then print("  ACCESSORY",r.sourceName,"ANCHOR",r.target.Name,"METHO
 end print("===== END DIAGNOSTIC =====") end
 local function control(label,callback,color) local b=text(list,"TextButton",label,UDim2.new(),UDim2.new(1,-7,0,32),C.text,color or C.tile)
 b.LayoutOrder=#list:GetChildren(); b.TextWrapped=true; b.TextSize=13 b.Activated:Connect(callback) end
+-- Companion editor owns all of its UI and preview instances. It never alters
+-- the game's catalog, native avatar preview or customization callbacks.
+function cosmeticFit.currentClothes()
+ local out={} for _,cat in ipairs(cosmeticFit.colorUI.slots) do
+  local name=states[cat].selected if type(name)=="string" then out[#out+1]={cat=cat,name=name} end
+ end return out
+end
+function cosmeticFit.setColor(cat,name,value)
+ if not clothingCats[cat] or states[cat].selected~=name then return false end
+ local hex=value and cosmeticFit.hex(value) or nil
+ if value and not hex then return false end
+ local row=cosmeticFit.colors[cat] or {}
+ row[name]=hex; cosmeticFit.colors[cat]=row
+ for _,r in ipairs(states[cat].records) do
+  if r.fitName==name then cosmeticFit.tintRecord(r,hex) end
+ end
+ saveConfig(false)
+ return true
+end
+function cosmeticFit.visibleMenu(node)
+ local o=node
+ while o and o~=pg do
+  if o==gui then return false end
+  if o:IsA("ScreenGui") and not o.Enabled then return false end
+  if o:IsA("GuiObject") and not o.Visible then return false end
+  o=o.Parent
+ end return o==pg
+end
+function cosmeticFit.findCustomization()
+ for _,o in ipairs(pg:GetDescendants()) do
+  if (o:IsA("ScreenGui") or o:IsA("Frame") or o:IsA("ScrollingFrame") or o:IsA("CanvasGroup"))
+   and not o:IsDescendantOf(gui) then
+   local n=o.Name:lower():gsub("[^%a]","")
+   local matched=n=="customization" or n=="customisation" or n=="customize" or n=="customise"
+    
+   -- Recognize only the named menu containers; do not hook native controls.
+   if not matched then
+    for _,suffix in ipairs({"menu","frame","panel","gui","ui","screen","window"}) do
+     if n=="customization"..suffix or n=="customisation"..suffix then matched=true; break end
+    end
+   end
+   if matched and cosmeticFit.visibleMenu(o) then
+    if o:IsA("GuiObject") and o.AbsoluteSize.X>=120 and o.AbsoluteSize.Y>=80 then return o end
+    if o:IsA("ScreenGui") then
+     for _,child in ipairs(o:GetDescendants()) do
+      if (child:IsA("Frame") or child:IsA("ScrollingFrame") or child:IsA("CanvasGroup")) and child.AbsoluteSize.X>=120
+       and child.AbsoluteSize.Y>=80 and cosmeticFit.visibleMenu(child) then return o end
+     end
+    end
+   end
+  end
+ end
+end
+function cosmeticFit.colorPreview(cat,name)
+ local u=cosmeticFit.colorUI
+ u.view.CurrentCamera=nil
+ for _,o in ipairs(u.view:GetChildren()) do if o:IsA("Model") or o:IsA("Camera") or o:IsA("WorldModel") then o:Destroy() end end
+ local source=sourceFor(cat,name)
+ if not source then u.previewHint.Text="Model unavailable in this place"; u.previewHint.Visible=true; return end
+ local ok,err=pcall(function()
+  local src=source.object local model=Instance.new("Model",u.view)
+  local count=0 local hex=cosmeticFit.getColor(cat,name)
+  for _,p in ipairs(parts(src)) do
+   if count>=150 then break end
+   local allowed=cat=="Outfits"
+   if not allowed then
+    local node=p
+    while node and node~=src do
+     if bodyNames[node.Name] then allowed=bodyAllowed(cat,node.Name); break end
+     node=node.Parent
+    end
+    if not src:FindFirstChildWhichIsA("Model",true) then allowed=true end
+   end
+   if allowed and p.Transparency<.99 and p.Name~="RootPart" then
+    local copy=cleanClone(p)
+    if copy then copy.CFrame=p.CFrame; copy.Parent=model; cosmeticFit.tintPart(copy,hex); count+=1 end
+   end
+  end
+  if count==0 then model:Destroy(); u.previewHint.Text="No compatible preview mesh"; u.previewHint.Visible=true; return end
+  local cf,size=model:GetBoundingBox()
+  local camera=Instance.new("Camera",u.view); camera.FieldOfView=40; u.view.CurrentCamera=camera
+  camera.CFrame=CFrame.lookAt(cf.Position+Vector3.new(.35,.15,1).Unit*math.max(size.Magnitude/2,.1)/math.sin(math.rad(20))*1.15,cf.Position)
+  u.previewHint.Visible=false
+ end)
+ if not ok then u.previewHint.Text="Preview unavailable"; u.previewHint.Visible=true; warn("[V7.2 Clothing preview]",err) end
+end
+function cosmeticFit.updateColorFields()
+ local u=cosmeticFit.colorUI local name=states[u.cat].selected
+ if not name then return end
+ local hex=cosmeticFit.getColor(u.cat,name)
+ local c=cosmeticFit.colorValue(hex) or Color3.new(1,1,1)
+ u.hex.Text=hex or "#FFFFFF"
+ u.rgb[1].Text=tostring(math.round(c.R*255)); u.rgb[2].Text=tostring(math.round(c.G*255)); u.rgb[3].Text=tostring(math.round(c.B*255))
+ u.swatch.BackgroundColor3=c
+ u.note.Text=hex and ("Local tint: "..hex) or "Original colors"
+end
+function cosmeticFit.refreshColorEditor()
+ local u=cosmeticFit.colorUI
+ if not u.panel then return end
+ local items=cosmeticFit.currentClothes()
+ if #items==0 then u.open=false; u.manual=false; u.panel.Visible=false; u.dock.Visible=false; return end
+ local present=false for _,item in ipairs(items) do if item.cat==u.cat then present=true end end
+ if not present then u.cat=items[1].cat end
+ for i,b in ipairs(u.buttons) do
+  local item=items[i] b.Visible=item~=nil
+  if item then b.Text=item.cat..": "..item.name; b.BackgroundColor3=item.cat==u.cat and C.accent or C.tile end
+ end
+ u.items=items
+ cosmeticFit.updateColorFields()
+ if u.open then cosmeticFit.colorPreview(u.cat,states[u.cat].selected) end
+end
+function cosmeticFit.commitColor(hex)
+ local u=cosmeticFit.colorUI local name=states[u.cat].selected
+ if not name or not cosmeticFit.setColor(u.cat,name,hex) then
+  u.note.Text="Enter a valid #RRGGBB color"; return
+ end
+ cosmeticFit.updateColorFields(); cosmeticFit.colorPreview(u.cat,name)
+end
+function cosmeticFit.openColorEditor(cat,manual)
+ local u=cosmeticFit.colorUI
+ if not u.panel then return end
+ if #cosmeticFit.currentClothes()==0 then return end
+ if cat and states[cat] and states[cat].selected and clothingCats[cat] then u.cat=cat end
+ if manual then setVisible(false) end
+ u.manual=manual==true; u.open=true; u.panel.Visible=true; u.dock.Visible=false
+ cosmeticFit.refreshColorEditor()
+end
+function cosmeticFit.closeColorEditor()
+ local u=cosmeticFit.colorUI
+ u.open=false; u.manual=false; u.panel.Visible=false
+ u.nextCheck=0
+end
+function cosmeticFit.makeColorEditor()
+ local u=cosmeticFit.colorUI
+ u.dock=text(gui,"TextButton","ZeroXVN | Clothing colors",UDim2.new(1,-14,.5,-20),UDim2.fromOffset(232,40),C.text,C.accent)
+ u.dock.AnchorPoint=Vector2.new(1,.5); u.dock.Visible=false; u.dock.ZIndex=30; u.dock.TextWrapped=true
+ u.dock.Activated:Connect(function() cosmeticFit.openColorEditor(nil,false) end)
+ u.panel=frame(gui,UDim2.new(1,-14,.5,0),UDim2.fromOffset(316,436),C.bg)
+ u.panel.Name="ZeroXVN_LocalClothingColors"; u.panel.AnchorPoint=Vector2.new(1,.5); u.panel.Visible=false; u.panel.Active=true; u.panel.ZIndex=30
+ round(u.panel,12); C.outline(u.panel); u.scale=Instance.new("UIScale",u.panel)
+ local function label(kind,value,x,y,w,h,bg)
+  local obj=text(u.panel,kind,value,UDim2.fromOffset(x,y),UDim2.fromOffset(w,h),C.text,bg)
+  obj.ZIndex=31; return obj
+ end
+ local title=label("TextLabel","Local clothing colors",10,5,258,30); title.Font=Enum.Font.GothamBold; title.TextSize=16
+ local closeButton=label("TextButton","X",278,7,28,28,C.remove)
+ closeButton.Activated:Connect(cosmeticFit.closeColorEditor)
+ u.buttons={}
+ for i=1,3 do
+  local index=i
+  local b=label("TextButton","",10,40+(i-1)*29,296,27,C.tile)
+  b.TextSize=12; b.TextTruncate=Enum.TextTruncate.AtEnd; b.Visible=false; u.buttons[i]=b
+  b.Activated:Connect(function() local item=u.items and u.items[index] if item then u.cat=item.cat; cosmeticFit.refreshColorEditor() end end)
+ end
+ u.view=Instance.new("ViewportFrame",u.panel)
+ u.view.Position=UDim2.fromOffset(10,132); u.view.Size=UDim2.fromOffset(296,132); u.view.BackgroundColor3=C.panel; u.view.BorderSizePixel=0; u.view.ZIndex=31
+ round(u.view,6)
+ u.previewHint=text(u.view,"TextLabel","",UDim2.new(),UDim2.fromScale(1,1),C.muted); u.previewHint.TextWrapped=true; u.previewHint.ZIndex=32
+ u.hex=label("TextBox","#FFFFFF",10,271,111,30,C.tile); u.hex.ClearTextOnFocus=false
+ u.swatch=frame(u.panel,UDim2.fromOffset(128,271),UDim2.fromOffset(30,30),Color3.new(1,1,1)); u.swatch.ZIndex=31; round(u.swatch,5); C.outline(u.swatch)
+ local hexApply=label("TextButton","Apply HEX",165,271,141,30,C.accent)
+ hexApply.Activated:Connect(function() local hex=cosmeticFit.hex(u.hex.Text) if hex then cosmeticFit.commitColor(hex) else u.note.Text="Use #RRGGBB" end end)
+ u.rgb={}
+ for i,key in ipairs({"R","G","B"}) do
+  local x=10+(i-1)*64
+  local k=label("TextLabel",key,x,309,15,28); k.TextSize=12
+  local field=label("TextBox","255",x+16,309,44,28,C.tile); field.ClearTextOnFocus=false; field.TextSize=12; u.rgb[i]=field
+ end
+ local rgbApply=label("TextButton","Apply RGB",208,309,98,28,C.accent); rgbApply.TextSize=12
+ rgbApply.Activated:Connect(function()
+  local a={}
+  for _,f in ipairs(u.rgb) do local n=tonumber(f.Text) if not n or n~=n or n<0 or n>255 then u.note.Text="RGB must be 0-255"; return end a[#a+1]=math.round(n) end
+  cosmeticFit.commitColor(string.format("#%02X%02X%02X",a[1],a[2],a[3]))
+ end)
+ for i,hex in ipairs({"#FFFFFF","#151515","#B92F45","#316BC8","#24A47E","#9C5BD0","#E1B354","#A4B6CC"}) do
+  local value=hex local sw=label("TextButton","",10+(i-1)*37,344,32,27,cosmeticFit.colorValue(value))
+  sw.Activated:Connect(function() cosmeticFit.commitColor(value) end)
+ end
+ local restore=label("TextButton","Restore original colors",10,379,296,28,C.tile)
+ restore.Activated:Connect(function() cosmeticFit.commitColor(nil) end)
+ u.note=label("TextLabel","Original colors",10,409,296,19); u.note.TextSize=11
+end
+function cosmeticFit.tickColorEditor()
+ local u=cosmeticFit.colorUI
+ if not u.panel or os.clock()<u.nextCheck then return end
+ u.nextCheck=os.clock()+1
+ local items=cosmeticFit.currentClothes()
+ local key={} for _,item in ipairs(items) do key[#key+1]=item.cat.."|"..item.name end
+ local signature=table.concat(key,";")
+ if u.signature~=signature then
+  u.signature=signature
+  cosmeticFit.refreshColorEditor()
+ end
+ local native=nil
+ if settings.clothingColorDock and #items>0 and not panel.Visible then native=cosmeticFit.findCustomization() end
+ if u.open and not u.manual and not native then cosmeticFit.closeColorEditor() end
+ local visible=#items>0 and not panel.Visible
+ u.dock.Visible=visible and native~=nil and not u.open
+ u.panel.Visible=visible and u.open
+ local v=windowUI.viewport()
+ u.scale.Scale=math.clamp(math.min((v.X-28)/316,(v.Y-28)/436),.5,1)
+end
 function performance.controls() local o=performance.options
 local function changed() performance.apply() performance.nextMenuCheck=0 if performance.hud then performance.hud.Visible=o.hud end saveConfig(true); refresh() end
 local function heading(label) local h=text(list,"TextLabel",label,UDim2.new(),UDim2.new(1,-7,0,26),C.muted) h.LayoutOrder=#list:GetChildren() h.Font=Enum.Font.GothamBold h.TextSize=13
@@ -1036,7 +1311,9 @@ for _,item in ipairs(items) do local name=item local expanded=open[name]==true l
 control((expanded and "Close adjustments | " or "Edit adjustments | ")..name,function() open[name]=not expanded or nil local scroll=list.CanvasPosition refresh() list.CanvasPosition=scroll
 end,expanded and C.accent or C.tile) if expanded then if errorText then local warning=text(list,"TextLabel",errorText,UDim2.new(),UDim2.new(1,-7,0,28),C.muted)
 warning.LayoutOrder=#list:GetChildren(); warning.TextWrapped=true; warning.TextSize=11 end cosmeticFit.fields("Accessories",name) end end return end local name=selection
-if type(name)~="string" then return end control((cosmeticFit.expanded[cat] and "Hide" or "Show").." visual adjustments | "..name,function() cosmeticFit.expanded[cat]=not cosmeticFit.expanded[cat]
+if type(name)~="string" then return end
+if clothingCats[cat] then control("Clothing colors | "..name,function() cosmeticFit.openColorEditor(cat,true) end,C.accent) end
+control((cosmeticFit.expanded[cat] and "Hide" or "Show").." visual adjustments | "..name,function() cosmeticFit.expanded[cat]=not cosmeticFit.expanded[cat]
 list.CanvasPosition=Vector2.zero; refresh() end,C.accent) if cosmeticFit.expanded[cat] then cosmeticFit.fields(cat,name) end end
 local function loadSelection(selected,anchor) accessoryAnchor=table.find(anchors,anchor) and anchor or "Auto" selected=validSelection(selected) for _,cat in ipairs(categories) do reset(cat) end
 for _,cat in ipairs(categories) do if selected[cat] then apply(cat,selected[cat]) end end end local previewModal=nil closePreview=function()
@@ -1057,7 +1334,7 @@ local hint="Static 3D view; pose and effects may differ when equipped." local su
 if cat=="Accessories" or cat=="Cloaks" then local root=accessoryRig.root(src) if root then rest=wingRestFrames(src,root) end end
 local function partAllowed(p) if cat~="Shirts" and cat~="Pants" then return true end local node=p while node and node~=src do if bodyNames[node.Name] then return bodyAllowed(cat,node.Name) end
 node=node.Parent end return true end local count=0 for _,p in ipairs(sourceParts) do if count>=150 then hint="Partial view: 150-part limit."; break end
-if p.Transparency<.99 and p.Name~="RootPart" and partAllowed(p) then local copy=cleanClone(p) if copy then copy.CFrame=rest and rest[p] or p.CFrame copy.Parent=visual; count+=1 end end end
+if p.Transparency<.99 and p.Name~="RootPart" and partAllowed(p) then local copy=cleanClone(p) if copy then copy.CFrame=rest and rest[p] or p.CFrame copy.Parent=visual; if clothingCats[cat] then cosmeticFit.tintPart(copy,cosmeticFit.getColor(cat,name)) end count+=1 end end end
 if #visual:GetChildren()==0 then hint="No visible mesh for preview." local emitter=src:IsA("ParticleEmitter") and src or src:FindFirstChildWhichIsA("ParticleEmitter",true)
 if emitter and emitter.Texture~="" then local icon=Instance.new("ImageLabel",view) icon.BackgroundTransparency=1; icon.Size=UDim2.fromOffset(120,120)
 icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.fromScale(.5,.5) icon.Image=emitter.Texture; icon.ScaleType=Enum.ScaleType.Fit; icon.ZIndex=22
@@ -1074,7 +1351,7 @@ local function renderThumbnail(item) local view=item.view local entry=sourceFor(
 local root=accessoryRig.root(src) local rest=root and wingRestFrames(src,root) local count=0 for _,p in ipairs(parts(src)) do if count>=35 then break end
 if p.Transparency<.99 and p.Name~="RootPart" then local allowed=true if item.cat=="Shirts" or item.cat=="Pants" then local node=p while node and node~=src do
 if bodyNames[node.Name] then allowed=bodyAllowed(item.cat,node.Name); break end node=node.Parent end end if allowed then local copy=cleanClone(p)
-if copy then copy.CFrame=rest and rest[p] or p.CFrame; copy.Parent=model; count+=1 end end end end if count>0 then
+if copy then copy.CFrame=rest and rest[p] or p.CFrame; copy.Parent=model; if clothingCats[item.cat] then cosmeticFit.tintPart(copy,cosmeticFit.getColor(item.cat,item.name)) end count+=1 end end end end if count>0 then
 local camera=Instance.new("Camera",view); camera.FieldOfView=40; view.CurrentCamera=camera local cf,size=model:GetBoundingBox() local distance=math.max(size.Magnitude/2,.1)/math.sin(math.rad(20))*1.2
 camera.CFrame=CFrame.lookAt(cf.Position+Vector3.new(.25,.1,1).Unit*distance,cf.Position) item.placeholder.Visible=false else
 local emitter=src:IsA("ParticleEmitter") and src or src:FindFirstChildWhichIsA("ParticleEmitter",true) if emitter and emitter.Texture~="" then
@@ -1115,7 +1392,7 @@ info.Text="FPS Boost / Local Weather" performance.controls() updateStatus(); ret
 local pages={"Contribute","General","Catalog","Wings & Clothing","Accessories","Blade Auras","Loadouts","Diagnostics"} if settingsPage~="Home" then
 control("< All sections",function() settingsPage="Home"; list.CanvasPosition=Vector2.zero; refresh() end,C.accent) else for _,page in ipairs(pages) do
 control(page,function() settingsPage=page; list.CanvasPosition=Vector2.zero; refresh() end) end updateStatus(); return end
-local groups={General={{"autoSave","Auto Save"},{"autoHide","Auto-hide after equip"},{"hideOnStart","Hide on startup"}},
+local groups={General={{"autoSave","Auto Save"},{"autoHide","Auto-hide after equip"},{"hideOnStart","Hide on startup"},{"clothingColorDock","Clothing colors in Customization"}},
 Catalog={{"sortByValue","Sort by value"},{"showValues","Show values"},{"extraValues","Community estimates"},{"previewBeforeEquip","Confirm before equipping"}},
 ["Wings & Clothing"]={{"animateWings","Animate wings"},{"replaceWings","Hide original wings"}},
 Accessories={{"animateAccessories","Animate accessories and tails"},{"liveWingRoot","Follow observed anchor"},{"autoCapture","Learn equipped anchors"}},
@@ -1202,12 +1479,12 @@ windowUI.resize.Visible=not windowUI.maximized fit() end) close.Activated:Connec
 if closed then return end local now=os.clock() for _,cat in ipairs({"Accessories","Cloaks","Outfits"}) do for _,r in ipairs(states[cat].records) do
 if r.wingRig and r.root.Parent and r.visual.Parent and accessoryRig.animated(r) then if r.track then if r.track.Length>0 then r.mode=r.track.IsPlaying and "Original clip" or "Original clip: finished"
 elseif now-(r.trackStarted or 0)>12 then pcall(function() r.track:Stop(0); r.track:Destroy() end) r.track=nil accessoryRig.restorePose(r) r.mode="Static: original clip unavailable"
-warn("[V7.1 Original Animation]",r.sourceName,r.mode) end elseif not r.clipAttempted then local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints and r.referenceModel and r.referenceModel.Parent
+warn("[V7.2 Original Animation]",r.sourceName,r.mode) end elseif not r.clipAttempted then local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints and r.referenceModel and r.referenceModel.Parent
 and player.Character and r.referenceModel:IsDescendantOf(player.Character) if valid then for _,pair in ipairs(r.posePairs) do if not pair.src.Parent or not pair.dst.Parent
 or not pair.src:IsDescendantOf(r.referenceModel) or not pair.dst:IsDescendantOf(r.visual) then valid=false; break end end end if valid then for _,pair in ipairs(r.posePairs) do
 local cf=pair.src.Transform local scale=r.cosmeticAdjustment and r.cosmeticAdjustment.scale or 1 pair.dst.Transform=scale==1 and cf or CFrame.new(cf.Position*scale)*cf.Rotation end
 r.mode="Observed original pose" else accessoryRig.restorePose(r) accessoryRig.startOriginal(r) end end end end end end) local elapsed=0 connect(RunService.PreRender,function(dt)
-if closed then return end elapsed+=dt performance.tick(dt) if panel.Visible and not UIS.MouseIconEnabled then UIS.MouseIconEnabled=true end updateThumbnails() for _,cat in ipairs(categories) do
+if closed then return end elapsed+=dt performance.tick(dt) cosmeticFit.tickColorEditor() if panel.Visible and not UIS.MouseIconEnabled then UIS.MouseIconEnabled=true end updateThumbnails() for _,cat in ipairs(categories) do
 local s=states[cat] for _,r in ipairs(s.records) do if r.target.Parent and r.visual.Parent then if r.wingRig then r.root.CFrame=wingWorld(r.target,r) for _,m in ipairs(r.extraMounts or {}) do
 if m.root.Parent and m.target.Parent then local off=r.cosmeticAdjustment and cosmeticFit.transform(m.offset,r.cosmeticAdjustment) or m.offset m.root.CFrame=m.target.CFrame*off end end
 elseif cat~="Auras" then r.visual.CFrame=cosmeticFit.rigidWorld(r) end if r.preservedFoot then local ch=player.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid")
@@ -1222,7 +1499,7 @@ local currentRoot=RS:FindFirstChild("Assets")
 local rootChanged=currentRoot~=locationState.lastRoot
 locationState.lastRoot=currentRoot
 local learned=false if currentRoot and ch and settings.autoCapture then
-local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.1 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
+local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.2 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
 local stale=rootChanged or s.character~=ch or s.rig~=rig or (s.retry==true and os.clock()>=(s.retryAt or 0))
 if not stale then for _,r in ipairs(s.records) do if not r.target.Parent or not r.visual.Parent or not ch or not r.target:IsDescendantOf(ch) then stale=true; break end end end
 if not stale and cat=="Auras" and ch then local root=ch:FindFirstChild("HumanoidRootPart") if root then for _,r in ipairs(s.records) do if r.bodyAura and r.target~=root then stale=true; break end end
@@ -1341,5 +1618,5 @@ while not closed and settings.contributionScanner do contribution.status="Scanni
 contribution.status=success and message or "Scan failed (no details collected)" if closed or not settings.contributionScanner then break end print("[Contribute]",contribution.status) for _=1,30 do
 if closed or not settings.contributionScanner then break end task.wait(1) end end contribution.running=false
 if not settings.contributionScanner then contribution.status="Local collection disabled" end end) end if player.Character and settings.autoCapture then pcall(accessoryRig.capture,player.Character) end
-loadSelection(initialSelection,accessoryAnchor) performance.apply() refresh() setVisible(not settings.hideOnStart)
+loadSelection(initialSelection,accessoryAnchor) performance.apply() cosmeticFit.makeColorEditor() refresh() setVisible(not settings.hideOnStart)
 if settings.contributionScanner then contribution.start() else print("[Contribute] Optional local reports: Settings > Contribute. Nothing is uploaded.") end
