@@ -1,8 +1,8 @@
--- ZeroXVN Overnight Scanner 2.0
+-- ZeroXVN Overnight Scanner 2.1
 -- Locally available cosmetic animation IDs and stable body-relative mounts.
 -- Public-server hopping only through normal client teleports; no bypass or anti-AFK.
 -- No maximum duration. F8 stops and saves. Auto-resume requires executor support.
-local HOP_INTERVAL=120
+local HOP_INTERVAL=20
 local HOP_BACKOFF_MAX=900
 local LOADER_URL="https://raw.githubusercontent.com/KradyusVN/aotr-script-skin-changer/main/tools/ZeroXVN_OvernightScanner.lua"
 local RESUME_FILE="ZeroXVN_Overnight_Resume.txt"
@@ -456,7 +456,7 @@ if not queue and type(syn)=="table" and type(syn.queue_on_teleport)=="function" 
 local hopEnabled=queue~=nil
 local hopping=false
 local nextHop=os.clock()+HOP_INTERVAL
-local backoff=HOP_INTERVAL
+local backoff=120
 local attemptedAt=0
 local recent={}
 local historyOK,history=pcall(function() return TeleportService:GetTeleportSetting("ZeroXVN_RecentPublicServers") end)
