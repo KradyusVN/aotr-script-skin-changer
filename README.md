@@ -1,4 +1,4 @@
-# ZeroXVN Hub · AOT:R V7.5
+# ZeroXVN Hub · AOT:R V7.6
 
 Hub de visualización local de cosméticos. Usa los modelos disponibles en el cliente y conserva la configuración de las versiones anteriores.
 
@@ -10,7 +10,32 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KradyusVN/aotr-script
 
 La tecla **J** abre o minimiza el hub. El botón **X** lo cierra y restaura las modificaciones visuales que controla. Volver a ejecutarlo cierra primero la sesión anterior.
 
-## Cambios de V7.5
+## Novedades de V7.6
+
+### Catálogo en cuadrícula
+
+Los cosméticos aparecen en tarjetas compactas de 118 px de alto con miniatura, nombre, favorito y botón para equipar o quitar. Los objetos equipados conservan sus accesos a **Edit** y **Color**. La cuadrícula muestra **2 columnas en el tamaño mínimo, 4 por defecto y hasta 6 al ampliar**; los ajustes y las páginas de configuración siguen ocupando el ancho completo.
+
+Cambiar el tamaño del menú reorganiza las tarjetas sin reconstruir el catálogo completo. La carga de miniaturas se concentra en los objetos visibles y próximos al área de desplazamiento, con una caché limitada a 64 vistas, o 32 en modo ligero. Se procesan como máximo dos miniaturas cada 100 ms, o una cada 180 ms en modo ligero; una operación costosa detiene el resto de esa tanda. Los modelos que aún no tengan geometría vuelven a intentarse después de 2 segundos. Cambiar un color invalida únicamente la miniatura afectada.
+
+### Dos modos de color por objeto
+
+El editor permite elegir **Con textura** o **Color sólido** para cada cosmético. El primer modo conserva los patrones originales; el segundo elimina las texturas y materiales de la copia visual para aplicar el color elegido directamente, incluso cuando la textura original es oscura.
+
+El modo se guarda junto con el color, también dentro de los conjuntos. Las configuraciones anteriores siguen usando **Con textura**. El botón de restaurar recupera la apariencia original y desactiva el color personalizado de ese objeto.
+
+### Kazeshini: En proceso
+
+Kazeshini muestra **En proceso** en su tarjeta, en la vista previa y en el estado cuando está equipada. La búsqueda acepta también `kazenishi` y `kazanishi`. La advertencia identifica el ajuste pendiente de esta espada; se conserva el montaje por piezas restaurado en V7.5.
+
+### Menos trabajo repetido
+
+- Se reutilizan las entradas y el orden del catálogo mientras sus fuentes, selección, favoritos y opciones no cambien.
+- Las miniaturas se actualizan con un presupuesto limitado, en lugar de revisar todos los objetos cada fotograma.
+- El mantenimiento visual del catálogo se pausa con el menú oculto y se comprueba al abrirlo.
+- Los recursos que llegan tarde continúan detectándose mediante el sondeo breve del catálogo.
+
+## Funciones y compatibilidad
 
 ### Corrección de las espadas
 
@@ -33,24 +58,27 @@ Abre el hub con **J** para disponer del cursor; el icono también permanece visi
 
 El fondo principal es negro, con paneles en gris oscuro y texto blanco. Los controles seleccionados y los botones claros usan texto negro para mantener el contraste. La paleta del editor de tintes continúa mostrando los colores que puedes aplicar a los cosméticos.
 
-### Colores con texturas originales
+### Usar el editor de color
 
 1. Equipa un accesorio en **Cosmetics → Accessories**.
-2. Pulsa **Color / original texture** en su tarjeta, o abre su editor de ajustes.
-3. Selecciona un color de la paleta o introduce HEX / RGB y pulsa **Apply HEX / Apply RGB**.
-4. **Restore original colors** restaura sus colores originales.
+2. Pulsa **Color** en su tarjeta, o abre su editor de ajustes.
+3. Elige **Con textura** o **Color sólido**.
+4. Selecciona un color de la paleta o introduce HEX / RGB y pulsa **Apply HEX / Apply RGB**.
+5. **Restore original appearance** recupera su apariencia original.
 
 Cada accesorio tiene su propio color, incluso cuando hay varios equipados. El editor también admite capas, ropa, ODM y cartucheras. Incluye un selector desplazable de los cosméticos equipados y una vista previa estática.
 
-El tinte modifica los multiplicadores de color de las copias visuales. Conserva los identificadores de textura, mapas PBR, materiales, UV y transparencia; también conserva la textura y forma temporal de los gradientes de partículas, haces y estelas. Los cambios no se acumulan al pasar de un color a otro. Las piezas de pies preservadas no se tiñen.
+**Con textura** modifica los multiplicadores de color de las copias visuales. Conserva los identificadores de textura, mapas PBR, materiales, UV y transparencia; también conserva la textura y forma temporal de los gradientes de partículas, haces y estelas.
 
-El tinte multiplica los colores que ya contiene la textura: conserva los patrones, pero una zona negra no se vuelve clara al elegir blanco. Las vistas previas no simulan partículas ni la iluminación final del juego. [Referencia de Roblox: tintado de SurfaceAppearance](https://create.roblox.com/docs/art/modeling/surface-appearance#color-tinting).
+**Color sólido** elimina las texturas de mallas, oculta las calcomanías y separa temporalmente los mapas PBR de la copia; usa un material liso y el RGB elegido directamente. Cambiar de modo restaura primero la apariencia base, por lo que los cambios no se acumulan. Los datos originales se conservan para restaurarlos y se liberan al eliminar la copia. Las piezas de pies preservadas no se tiñen.
+
+El tinte con textura multiplica los colores que ya contiene la imagen: una zona negra no se vuelve clara al elegir blanco. El modo sólido resuelve ese límite en las mallas. En partículas, haces y estelas se conserva la textura que define su forma; el modo sólido aplica el RGB directamente a su secuencia de color, pero no convierte esas imágenes en una malla sin textura. Las vistas previas no simulan partículas ni la iluminación final del juego. [Referencia de Roblox: tintado de SurfaceAppearance](https://create.roblox.com/docs/art/modeling/surface-appearance#color-tinting).
 
 ### Navegación y rendimiento del catálogo
 
 - Estrella para guardar favoritos; filtros **All / Favorites / Equipped**.
 - Orden **Sort: value / Sort: A-Z** y botón **Refresh**.
-- Búsqueda por varias palabras, independiente del orden y de mayúsculas. También reconoce `kazenishi` como búsqueda de `Kazeshini`.
+- Búsqueda por varias palabras, independiente del orden y de mayúsculas. También reconoce `kazenishi` y `kazanishi` como búsquedas de `Kazeshini`.
 - Acceso directo a los ajustes y al color desde cada cosmético equipado.
 - Caché breve de modelos y compatibilidad, invalidada cuando cambia la carpeta de recursos o al pulsar Refresh.
 - Búsqueda con una espera de 160 ms para agrupar pulsaciones y evitar reconstruir toda la lista por cada tecla.
@@ -58,7 +86,7 @@ El tinte multiplica los colores que ya contiene la textura: conserva los patrone
 
 ### Conjuntos y guardado
 
-**Settings → Loadouts** conserva tres conjuntos. Al guardar uno se incluyen los cosméticos, colores, posiciones, rotaciones, escalas y ajustes de espadas, auras y alas. Los conjuntos antiguos, que solo guardaban la selección, siguen siendo compatibles.
+**Settings → Loadouts** conserva tres conjuntos. Al guardar uno se incluyen los cosméticos, colores, modos de color, posiciones, rotaciones, escalas y ajustes de espadas, auras y alas. Los conjuntos antiguos, que solo guardaban la selección, siguen siendo compatibles.
 
 Se conserva el archivo `AOTR_CosmeticLab_v6_0_<UserId>.json`. El autoguardado agrupa cambios durante 0.5 segundos y verifica la escritura. Antes de reemplazar un archivo válido guarda una copia `.bak`.
 
@@ -73,11 +101,15 @@ El archivo completo compila con el compilador oficial de Luau. La suite de regre
 | Área | Comprobaciones |
 | --- | ---: |
 | Compatibilidad de espadas, plantillas ocultas y reemplazos parciales | 34 |
-| Catálogo, favoritos, caché y búsqueda | 17 |
+| Catálogo, favoritos, caché, búsqueda y aviso de Kazeshini | 23 |
 | Guardado, recuperación y validación de datos | 30 |
 | Cierre y aislamiento entre sesiones | 6 |
-| Tintes, texturas, efectos y accesorios independientes | 51 |
+| Tintes, color sólido, restauración, efectos y accesorios independientes | 112 |
 | Arrastre, límites, clic y posiciones del icono y FPS | 47 |
+| Reutilización del catálogo, recursos tardíos y mantenimiento del menú | 51 |
+| Cuadrícula, acciones, escalado, desplazamiento y caché de miniaturas | 231 |
+
+En total son **534 comprobaciones**, además de la compilación del archivo completo. Estas verificaciones comprueban el comportamiento del código; no representan una medición de FPS en el juego.
 
 Las pruebas de espadas usan las funciones reales de creación y visibilidad. La regresión de plantilla oculta falla al ejecutarse contra V7.4 y pasa con el montaje restaurado.
 

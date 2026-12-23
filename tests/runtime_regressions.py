@@ -27,9 +27,11 @@ local performance={options={}}
 local function sanitize(value)
  return {scale=type(value)=="table" and type(value.scale)=="number" and value.scale==value.scale and math.clamp(value.scale,.25,4) or 1}
 end
-local cosmeticFit={colors={},adjustments={},colorUI={slots={"Outfits","Accessories"}},supported={Outfits=true,Accessories=true},sanitize=sanitize}
+local cosmeticFit={colors={},colorModes={},adjustments={},colorUI={slots={"Outfits","Accessories"}},supported={Outfits=true,Accessories=true},sanitize=sanitize}
 function cosmeticFit.hex(value) return type(value)=="string" and value:match("^#%x%x%x%x%x%x$") and value:upper() or nil end
 function cosmeticFit.loadColors(data) cosmeticFit.colors=data end
+function cosmeticFit.cleanColorMode(value) return (value=="Texture" or value=="Solid") and value or nil end
+function cosmeticFit.loadColorModes(data) cosmeticFit.colorModes=data end
 local bladeFit={adjustments={},sanitize=sanitize}
 local auraFit={adjustments={},sanitize=sanitize}
 local accessoryRig={}
