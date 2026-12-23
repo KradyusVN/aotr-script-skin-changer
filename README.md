@@ -1,4 +1,4 @@
-# ZeroXVN Hub · AOT:R V7.7
+# ZeroXVN Hub · AOT:R V7.8
 
 Hub de visualización local de cosméticos. Usa los modelos disponibles en el cliente y conserva la configuración de las versiones anteriores.
 
@@ -9,6 +9,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KradyusVN/aotr-script
 ```
 
 La tecla **J** abre o minimiza el hub. El botón **X** lo cierra y restaura las modificaciones visuales que controla. Volver a ejecutarlo cierra primero la sesión anterior.
+
+## Corrección de V7.8: brazos de Toji Shirt
+
+Las piezas claras y neutras de los brazos y manos de **Toji Shirt / Toji's Attire** toman el color del miembro correspondiente del personaje. Así dejan de usar el blanco de la plantilla. Se respeta el color de cada brazo por separado y se usa `BodyColors` como respaldo si todavía no está disponible el miembro.
+
+Estas piezas quedan separadas del color de la prenda: cambiar el tinte, elegir **Color sólido** o pulsar **Restore original appearance** conserva el tono de piel. La misma corrección se aplica al personaje equipado, las miniaturas, la vista previa y el editor de color. Una comprobación cada segundo actualiza las copias cuando cambia el personaje o su tono.
+
+La identificación se limita a piezas claras de los grupos de brazos/manos de Toji en **Shirts / Outfits**. Las piezas oscuras o con multiplicadores de color oscuros se mantienen como tela. Se conservan las texturas, mapas, materiales y geometría; pantalones, torso, piernas, pies y otras prendas no reciben esta adaptación.
 
 ## Novedad de V7.7: rueda del ratón más suave
 
@@ -117,8 +125,9 @@ El archivo completo compila con el compilador oficial de Luau. La suite de regre
 | Reutilización del catálogo, recursos tardíos y mantenimiento del menú | 51 |
 | Cuadrícula, acciones, escalado, desplazamiento y caché de miniaturas | 231 |
 | Suavizado de rueda, cambios de sentido, navegación, barra y control táctil | 84 |
+| Piel de Toji, separación de tela, vistas previas y actualización del personaje | 91 |
 
-En total son **618 comprobaciones**, además de la compilación del archivo completo. Estas verificaciones comprueban el comportamiento del código; no representan una medición de FPS en el juego.
+En total son **709 comprobaciones**, además de la compilación del archivo completo. Estas verificaciones comprueban el comportamiento del código; no representan una medición de FPS en el juego.
 
 Las pruebas de espadas usan las funciones reales de creación y visibilidad. La regresión de plantilla oculta falla al ejecutarse contra V7.4 y pasa con el montaje restaurado.
 
