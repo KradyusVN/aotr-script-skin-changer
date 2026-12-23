@@ -1,16 +1,17 @@
--- AOT:R V6.9 | local cosmetic visualization only.
+-- AOT:R V7.0 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.9: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
+-- V7.0: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V6.9: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V7.0: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V6.9: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
+-- V7.0: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
 -- Body aura volume is calibrated once per root, not recentered on animated poses.
--- V6.9: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
+-- V7.0: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
 -- No native gameplay particles, fog, hitboxes, physics, network state, FPS unlocker or engine flags changed.
+-- V7.0: responsive grouped top navigation, global cosmetic search, resizable window and embedded user-supplied launcher icon.
 -- Toji pants foot preservation and earlier visual settings are retained.
 -- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
@@ -290,6 +291,7 @@ local configPath="AOTR_CosmeticLab_v6_0_"..tostring(player.UserId)..".json"
 local canPersist=type(readfile)=="function" and type(writefile)=="function"
 local storageStatus=canPersist and "Not saved" or "Session only: storage unavailable"
 local savedPosition=nil
+local savedSize=nil
 local clothingScale=1.04
 local wingAdjustments={} -- optional corrections, keyed by model name
 local anchorMemory={}
@@ -555,7 +557,13 @@ if canPersist then
                     if type(item)=="table" then profiles[tostring(i)]={selected=validSelection(item.selected),anchor=table.find(anchors,item.anchor) and item.anchor or "Auto"} end
                 end
             end
-            if type(data.position)=="table" and type(data.position.x)=="number" and type(data.position.y)=="number" then savedPosition=data.position end
+            if type(data.position)=="table" and type(data.position.x)=="number" and type(data.position.y)=="number"
+                and data.position.x==data.position.x and data.position.y==data.position.y
+                and math.abs(data.position.x)<100000 and math.abs(data.position.y)<100000 then savedPosition=data.position end
+            if type(data.windowSize)=="table" and type(data.windowSize.w)=="number" and type(data.windowSize.h)=="number"
+                and data.windowSize.w==data.windowSize.w and data.windowSize.h==data.windowSize.h then
+                savedSize={w=math.clamp(data.windowSize.w,520,2000),h=math.clamp(data.windowSize.h,420,1600)}
+            end
             storageStatus="Settings loaded"
         else storageStatus="Invalid file; using defaults" end
     end
@@ -572,7 +580,7 @@ local function saveConfig(force)
     if not force and not settings.autoSave then return end
     if not canPersist then storageStatus="Session only: storage unavailable"; return end
     local ok,err=pcall(function()
-        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments,performance=performance.options}))
+        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,windowSize=savedSize,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments,performance=performance.options}))
     end)
     storageStatus=ok and "Settings saved" or ("Save error: "..tostring(err))
 end
@@ -843,7 +851,7 @@ function cosmeticFit.ensureFeet(ch,cat,known)
                     r.preservedFoot=true
                 end
             elseif not found then
-                warn("[V6.9 Toji] No visible foot mesh available for",name)
+                warn("[V7.0 Toji] No visible foot mesh available for",name)
             end
         end
     end
@@ -1414,7 +1422,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.9 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V7.0 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -1443,7 +1451,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.9] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V7.0] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1629,7 +1637,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.9 Original Animation]",r.sourceName,track)
+        warn("[V7.0 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1647,7 +1655,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.9 Original Animation]",r.sourceName,err)
+        warn("[V7.0 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1739,7 +1747,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.9 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V7.0 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1764,7 +1772,7 @@ local function buildWings(source,ch,cat,generic)
         else
             adjustment.scale=1
             scaleFailed=true
-            warn("[V6.9 Visual fit] Model scale unavailable:",source.Name)
+            warn("[V7.0 Visual fit] Model scale unavailable:",source.Name)
         end
     end
     local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
@@ -1827,7 +1835,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.9 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V7.0 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -2499,7 +2507,7 @@ function cosmeticFit.appendAccessory(ch,item)
             st.hidden[p]=nil
         end
     end
-    if not ok then warn("[V6.9 Accessory fit]",item,tostring(built)) end
+    if not ok then warn("[V7.0 Accessory fit]",item,tostring(built)) end
     return false,ok and "No compatible parts" or "Model could not be rebuilt"
 end
 function cosmeticFit.accessoryMessage()
@@ -2776,47 +2784,142 @@ local function text(parent,kind,value,pos,size,color,bg)
     end
     return o
 end
-local panel=frame(gui,UDim2.new(0,25,0.5,-220),UDim2.fromOffset(570,440),C.bg)
+local panel=frame(gui,UDim2.fromOffset(24,24),UDim2.fromOffset(740,560),C.bg)
 panel.Active=true; round(panel,14)
 local stroke=C.outline(panel); stroke.Thickness=1.5
 local scale=Instance.new("UIScale",panel)
-local function fit()
+local windowUI={
+    minW=520,minH=420,
+    w=savedSize and savedSize.w or 740,h=savedSize and savedSize.h or 560,
+    x=savedPosition and savedPosition.x or 24,y=savedPosition and savedPosition.y or 28,
+    maximized=false,lastCategory="Accessories",searchAll=true,mainButtons={}
+}
+function windowUI.viewport()
+    local v=gui.AbsoluteSize
+    if v.X>0 and v.Y>0 then return v end
     local camera=workspace.CurrentCamera
-    if camera then scale.Scale=math.min(1,math.max(.5,(camera.ViewportSize.X-24)/570),math.max(.5,(camera.ViewportSize.Y-24)/440)) end
+    return camera and camera.ViewportSize or Vector2.new(1024,768)
+end
+local function fit()
+    local v=windowUI.viewport()
+    local availW,availH=math.max(1,v.X-16),math.max(1,v.Y-16)
+    local factor=math.min(1,availW/windowUI.minW,availH/windowUI.minH)
+    scale.Scale=factor
+    local w,h=math.clamp(windowUI.w,windowUI.minW,math.max(windowUI.minW,availW/factor)),
+        math.clamp(windowUI.h,windowUI.minH,math.max(windowUI.minH,availH/factor))
+    local x,y
+    if windowUI.maximized then
+        w,h=availW/factor,availH/factor; x,y=8,8
+    else
+        x=math.clamp(windowUI.x,8,math.max(8,v.X-w*factor-8))
+        y=math.clamp(windowUI.y,8,math.max(8,v.Y-h*factor-8))
+    end
+    panel.Size=UDim2.fromOffset(w,h)
+    panel.Position=UDim2.fromOffset(x,y)
+end
+function windowUI.saveBounds()
+    if not windowUI.maximized then
+        savedPosition={x=windowUI.x,y=windowUI.y}
+        savedSize={w=windowUI.w,h=windowUI.h}
+    end
+    saveConfig(false)
 end
 fit()
-if savedPosition then
-    local camera=workspace.CurrentCamera
-    local view=camera and camera.ViewportSize or Vector2.new(1000,800)
-    panel.Position=UDim2.fromOffset(math.clamp(savedPosition.x,0,math.max(0,view.X-70)),math.clamp(savedPosition.y,0,math.max(0,view.Y-60)))
-end
-local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
+local title=text(panel,"TextLabel","AOT:R / COSMETIC LAB",UDim2.fromOffset(14,5),UDim2.new(1,-138,0,29))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=19; title.Font=Enum.Font.GothamBold; title.Active=true
-local sub=text(panel,"TextLabel","V6.9 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
-sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=12
-local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
-local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
-local sidebar=frame(panel,UDim2.fromOffset(12,62),UDim2.fromOffset(122,315),C.panel); round(sidebar)
-local search=text(panel,"TextBox","",UDim2.fromOffset(145,62),UDim2.new(1,-157,0,32),C.text,C.tile)
-search.PlaceholderText="Search cosmetics..."; search.PlaceholderColor3=C.muted; search.ClearTextOnFocus=false
-local info=text(panel,"TextLabel","",UDim2.fromOffset(147,98),UDim2.new(1,-161,0,24),C.muted)
+local sub=text(panel,"TextLabel","V7.0  |  J: open / minimize",UDim2.fromOffset(15,32),UDim2.new(1,-144,0,17),C.muted)
+sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
+local minimize=text(panel,"TextButton","-",UDim2.new(1,-109,0,10),UDim2.fromOffset(30,30),Color3.fromRGB(31,24,8),Color3.fromRGB(241,194,55))
+local close=text(panel,"TextButton","X",UDim2.new(1,-37,0,10),UDim2.fromOffset(30,30),C.text,C.remove)
+windowUI.maximize=text(panel,"TextButton","[]",UDim2.new(1,-73,0,10),UDim2.fromOffset(30,30),C.text,C.equip)
+minimize.TextSize=20; close.TextSize=17; windowUI.maximize.TextSize=15
+windowUI.mainBar=frame(panel,UDim2.fromOffset(12,54),UDim2.new(1,-24,0,38),C.panel)
+round(windowUI.mainBar,8); C.outline(windowUI.mainBar)
+windowUI.categoryBar=Instance.new("ScrollingFrame",panel)
+windowUI.categoryBar.Position=UDim2.fromOffset(12,99)
+windowUI.categoryBar.Size=UDim2.new(1,-24,0,37)
+windowUI.categoryBar.BackgroundColor3=C.panel; windowUI.categoryBar.BorderSizePixel=0
+windowUI.categoryBar.ScrollingDirection=Enum.ScrollingDirection.X
+windowUI.categoryBar.ScrollBarThickness=3; windowUI.categoryBar.ScrollBarImageColor3=C.muted
+windowUI.categoryBar.CanvasSize=UDim2.new(); windowUI.categoryBar.AutomaticCanvasSize=Enum.AutomaticSize.X
+round(windowUI.categoryBar,7)
+do
+    local row=Instance.new("UIListLayout",windowUI.categoryBar)
+    row.FillDirection=Enum.FillDirection.Horizontal; row.SortOrder=Enum.SortOrder.LayoutOrder
+    row.Padding=UDim.new(0,5); row.VerticalAlignment=Enum.VerticalAlignment.Center
+    local pad=Instance.new("UIPadding",windowUI.categoryBar)
+    pad.PaddingLeft=UDim.new(0,4); pad.PaddingRight=UDim.new(0,4)
+end
+local search=text(panel,"TextBox","",UDim2.fromOffset(12,143),UDim2.new(1,-144,0,34),C.text,C.tile)
+search.PlaceholderText="Search all cosmetics..."; search.PlaceholderColor3=C.muted; search.ClearTextOnFocus=false
+search.TextXAlignment=Enum.TextXAlignment.Left
+do local pad=Instance.new("UIPadding",search); pad.PaddingLeft=UDim.new(0,10); pad.PaddingRight=UDim.new(0,8) end
+windowUI.searchScope=text(panel,"TextButton","All categories",UDim2.new(1,-126,0,143),UDim2.fromOffset(114,34),C.text,C.button)
+windowUI.searchScope.TextSize=12
+local info=text(panel,"TextLabel","",UDim2.fromOffset(14,181),UDim2.new(1,-28,0,22),C.muted)
 info.TextXAlignment=Enum.TextXAlignment.Left; info.TextSize=12
-local anchorButton=text(panel,"TextButton","Anchor: Auto",UDim2.fromOffset(145,123),UDim2.new(1,-157,0,28),C.text,C.tile)
+local anchorButton=text(panel,"TextButton","Anchor: Auto",UDim2.fromOffset(12,206),UDim2.new(1,-24,0,28),C.text,C.tile)
 anchorButton.Visible=false
 local list=Instance.new("ScrollingFrame",panel)
-list.Position=UDim2.fromOffset(145,123); list.Size=UDim2.new(1,-157,0,218)
+list.Position=UDim2.fromOffset(12,207); list.Size=UDim2.new(1,-24,1,-295)
 list.BackgroundTransparency=1; list.BorderSizePixel=0; list.ScrollBarThickness=6; list.ScrollBarImageColor3=C.muted
 list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y
 local layout=Instance.new("UIListLayout",list); layout.Padding=UDim.new(0,5); layout.SortOrder=Enum.SortOrder.LayoutOrder
-local status=text(panel,"TextLabel","",UDim2.fromOffset(145,345),UDim2.new(1,-157,0,34),C.muted)
-status.TextWrapped=true; status.TextSize=12
-local resetTab=text(panel,"TextButton","Reset category",UDim2.fromOffset(12,392),UDim2.fromOffset(237,35),C.text,C.tile)
-local resetAll=text(panel,"TextButton","Reset all",UDim2.fromOffset(260,392),UDim2.new(1,-272,0,35),C.text,C.accent)
+local status=text(panel,"TextLabel","",UDim2.new(0,14,1,-86),UDim2.new(1,-28,0,37),C.muted)
+status.TextWrapped=true; status.TextSize=12; status.TextXAlignment=Enum.TextXAlignment.Left
+local resetTab=text(panel,"TextButton","Reset category",UDim2.new(0,12,1,-43),UDim2.new(.5,-32,0,32),C.text,C.tile)
+local resetAll=text(panel,"TextButton","Reset all",UDim2.new(.5,-12,1,-43),UDim2.new(.5,-36,0,32),C.text,C.accent)
+windowUI.resize=text(panel,"TextButton","↘",UDim2.new(1,-38,1,-43),UDim2.fromOffset(28,32),C.text,C.button)
+windowUI.resize.TextSize=20; windowUI.resize.Active=true
+-- User-provided eye artwork, downsampled to an 80x80 PNG. No remote image URL.
+windowUI.launcher=Instance.new("ImageButton",gui)
+windowUI.launcher.Name="MinimizedHubIcon"
+windowUI.launcher.Size=UDim2.fromOffset(68,68)
+windowUI.launcher.Position=UDim2.new(0,14,.5,-34)
+windowUI.launcher.BackgroundColor3=Color3.fromRGB(213,239,250)
+windowUI.launcher.BorderSizePixel=0; windowUI.launcher.ScaleType=Enum.ScaleType.Fit
+windowUI.launcher.Visible=false; windowUI.launcher.AutoButtonColor=true
+round(windowUI.launcher,10); C.outline(windowUI.launcher,Color3.fromRGB(126,183,217))
+windowUI.launcherFallback=text(windowUI.launcher,"TextLabel","K",UDim2.new(),UDim2.fromScale(1,1),Color3.fromRGB(20,61,86))
+windowUI.launcherFallback.TextSize=28; windowUI.launcherFallback.Font=Enum.Font.GothamBold
+function windowUI.loadIcon()
+    local asset=type(getcustomasset)=="function" and getcustomasset or (type(getsynasset)=="function" and getsynasset)
+    if not asset or type(writefile)~="function" then return false end
+    local encoded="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"
+    local alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local lookup={}
+    for i=1,#alphabet do lookup[alphabet:byte(i)]=i-1 end
+    local output={}
+    for i=1,#encoded,4 do
+        local a,b,c,d=lookup[encoded:byte(i)],lookup[encoded:byte(i+1)],lookup[encoded:byte(i+2)],lookup[encoded:byte(i+3)]
+        if a and b then
+            local n=a*262144+b*4096+(c or 0)*64+(d or 0)
+            output[#output+1]=string.char(math.floor(n/65536)%256)
+            if c then output[#output+1]=string.char(math.floor(n/256)%256) end
+            if d then output[#output+1]=string.char(n%256) end
+        end
+    end
+    local png=table.concat(output)
+    if #png~=2186 then return false end
+    local ok,path=pcall(function()
+        local file="AOTR_HubIcon_v7_0.png"
+        writefile(file,png)
+        return asset(file)
+    end)
+    if ok and type(path)=="string" and path~="" then
+        windowUI.launcher.Image=path
+        windowUI.launcherFallback.Visible=false
+        return true
+    end
+    return false
+end
+local iconOK,iconLoaded=pcall(windowUI.loadIcon)
+if not iconOK or not iconLoaded then warn("[V7.0 UI] Custom image unavailable; using K launcher. J still works.") end
 performance.hud=text(gui,"TextLabel","FPS: --",UDim2.new(1,-126,0,12),UDim2.fromOffset(112,28),C.text,C.button)
 performance.hud.Visible=performance.options.hud
 performance.hud.Font=Enum.Font.GothamBold
 performance.hud.TextSize=14
-local tab="Blades"
+local tab="Accessories"
 local settingsTab="Settings & Misc"
 local performanceTab="FPS & Weather"
 local buttons={}
@@ -2824,8 +2927,10 @@ local closePreview
 local cursorState=nil
 local function setVisible(visible)
     panel.Visible=visible
+    windowUI.launcher.Visible=not visible and not closed
     close.Modal=visible
     if visible then
+        fit()
         if not cursorState then cursorState={icon=UIS.MouseIconEnabled,behavior=UIS.MouseBehavior} end
         UIS.MouseIconEnabled=true
         UIS.MouseBehavior=Enum.MouseBehavior.Default
@@ -2865,16 +2970,26 @@ local function updateStatus()
         local outline=b:FindFirstChildOfClass("UIStroke")
         if outline then outline.Color=cat==tab and C.muted or C.edge end
     end
+    local section=(tab==performanceTab or tab==settingsTab) and tab or "Cosmetics"
+    for key,b in pairs(windowUI.mainButtons) do
+        b.BackgroundColor3=key==section and C.accent or C.tile
+        local outline=b:FindFirstChildOfClass("UIStroke")
+        if outline then outline.Color=key==section and C.muted or C.edge end
+    end
 end
 local refresh
 local settingsPage="Home"
 local catalogSignature=nil
 local function signature(cat)
-    local items=names(cat)
-    return table.concat(items,"\n")
+    if windowUI.searchAll and search.Text~="" then
+        local all={}
+        for _,c in ipairs(categories) do all[#all+1]=c.."\n"..table.concat(names(c),"\n") end
+        return table.concat(all,"\n")
+    end
+    return table.concat(names(cat),"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.9 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V7.0 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -3111,6 +3226,8 @@ function cosmeticFit.fields(cat,name)
 end
 function cosmeticFit.openAccessory(name)
     if not table.find(accessoryList(states.Accessories.selected),name) then return end
+    tab="Accessories"; windowUI.lastCategory=tab
+    if search.Text~="" then search.Text="" end
     cosmeticFit.accessoryExpanded[name]=true
     cosmeticFit.focus.Accessories=name
     refresh()
@@ -3205,7 +3322,7 @@ local function openPreview(cat,name)
     local meta=label("TextLabel",cat.." | "..valueLabel(cat,name),UDim2.fromOffset(12,62),UDim2.new(1,-24,0,24),C.muted)
     meta.TextWrapped=true
     local view=Instance.new("ViewportFrame",modal)
-    view.Position=UDim2.fromOffset(18,94); view.Size=UDim2.new(1,-36,0,250)
+    view.Position=UDim2.fromOffset(18,94); view.Size=UDim2.new(1,-36,1,-193)
     view.BackgroundColor3=C.panel; view.BorderSizePixel=0; view.ZIndex=21; round(view,10)
     view.Ambient=Color3.fromRGB(180,180,180); view.LightColor=Color3.new(1,1,1)
     view.LightDirection=Vector3.new(-1,-1,-1)
@@ -3261,16 +3378,16 @@ local function openPreview(cat,name)
         local direction=Vector3.new(.35,.18,1).Unit
         local function aim() camera.CFrame=CFrame.lookAt(center+direction*dist,center) end
         aim()
-        local rotate=label("TextButton","Rotate view",UDim2.fromOffset(18,350),UDim2.fromOffset(112,28),C.text,C.tile)
+        local rotate=label("TextButton","Rotate view",UDim2.new(0,18,1,-91),UDim2.fromOffset(112,28),C.text,C.tile)
         rotate.Activated:Connect(function()
             direction=CFrame.Angles(0,math.rad(45),0):VectorToWorldSpace(direction); aim()
         end)
     end)
     if not success then hint="Preview unavailable"; warn("[Preview]",err) end
-    local note=label("TextLabel",hint,UDim2.fromOffset(138,348),UDim2.new(1,-150,0,32),C.muted)
+    local note=label("TextLabel",hint,UDim2.new(0,138,1,-93),UDim2.new(1,-150,0,32),C.muted)
     note.TextWrapped=true; note.TextSize=11
-    local cancel=label("TextButton","Cancel",UDim2.fromOffset(18,390),UDim2.fromOffset(229,35),C.text,C.tile)
-    local confirm=label("TextButton",selectedItem(cat,name) and "Remove" or "Equip",UDim2.fromOffset(263,390),UDim2.fromOffset(229,35),C.text,C.accent)
+    local cancel=label("TextButton","Cancel",UDim2.new(0,18,1,-47),UDim2.new(.5,-26,0,35),C.text,C.tile)
+    local confirm=label("TextButton",selectedItem(cat,name) and "Remove" or "Equip",UDim2.new(.5,8,1,-47),UDim2.new(.5,-26,0,35),C.text,C.accent)
     cancel.Activated:Connect(closePreview)
     confirm.Activated:Connect(function()
         closePreview()
@@ -3400,12 +3517,18 @@ refresh=function()
     table.clear(thumbnailQueue)
     for _,o in ipairs(list:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
     local misc=tab==settingsTab or tab==performanceTab
-    search.Visible=not misc; resetTab.Visible=not misc
-    anchorButton.Visible=tab=="Accessories"
-    list.Position=UDim2.fromOffset(145,misc and 90 or (anchorButton.Visible and 156 or 123))
-    list.Size=UDim2.new(1,-157,0,misc and 251 or (anchorButton.Visible and 185 or 218))
-    info.Position=UDim2.fromOffset(147,misc and 62 or 98)
+    if not misc then windowUI.lastCategory=tab end
+    windowUI.categoryBar.Visible=not misc
+    search.Visible=not misc; windowUI.searchScope.Visible=not misc; resetTab.Visible=not misc
+    search.PlaceholderText=windowUI.searchAll and "Search all cosmetics..." or ("Search "..tab.."...")
+    windowUI.searchScope.Text=windowUI.searchAll and "All categories" or "This category"
+    anchorButton.Visible=not misc and tab=="Accessories"
+    local listTop=misc and 129 or (anchorButton.Visible and 242 or 207)
+    list.Position=UDim2.fromOffset(12,listTop)
+    list.Size=UDim2.new(1,-24,1,-(listTop+88))
+    info.Position=UDim2.fromOffset(14,misc and 100 or 181)
     resetAll.Text=tab==performanceTab and "Reset cosmetics only" or (misc and "Reset cosmetics" or "Reset all")
+    windowUI.resize.Visible=not windowUI.maximized
     if tab==performanceTab then
         info.Text="FPS Boost / Local Weather"
         performance.controls()
@@ -3546,18 +3669,29 @@ refresh=function()
     if tab=="Blades" then bladeFit.controls() end
     if tab=="Auras" then auraFit.controls() end
     if cosmeticFit.supported[tab] then cosmeticFit.controls(tab) end
-    local items=names(tab)
-    catalogSignature=table.concat(items,"\n")
     local q=search.Text:lower()
-    local shown=0
-    for _,name in ipairs(items) do
-        if name:lower():find(q,1,true) then
-            shown+=1
-            catalogRow(tab,name)
+    local global=windowUI.searchAll and q~=""
+    local shown,total=0,0
+    catalogSignature=signature(tab)
+    local sections=global and categories or {tab}
+    for _,category in ipairs(sections) do
+        local items=names(category)
+        total+=#items
+        local first=true
+        for _,name in ipairs(items) do
+            if name:lower():find(q,1,true) or (global and category:lower():find(q,1,true)) then
+                if global and first then
+                    local heading=text(list,"TextLabel",category,UDim2.new(),UDim2.new(1,-7,0,26),C.muted)
+                    heading.Font=Enum.Font.GothamBold; heading.TextXAlignment=Enum.TextXAlignment.Left
+                    heading.LayoutOrder=#list:GetChildren()
+                    first=false
+                end
+                shown+=1; catalogRow(category,name)
+            end
         end
     end
-    info.Text=string.format("%d / %d models | %s",shown,#items,settings.sortByValue and "Value" or "A-Z")
-    if #items==0 then
+    info.Text=string.format("%d / %d models | %s",shown,total,global and "All categories" or (settings.sortByValue and "Value" or "A-Z"))
+    if total==0 then
         control("No models available here - diagnostics",function() diagnostic(); states[tab].message="Diagnostics printed to console"; updateStatus() end)
     elseif shown==0 then
         control("No matches - clear search",function() search.Text="" end)
@@ -3565,38 +3699,60 @@ refresh=function()
     anchorButton.Text="Anchor: "..accessoryAnchor.." | multi-select"
     updateStatus()
 end
-local tabs=table.clone(categories); table.insert(tabs,performanceTab); table.insert(tabs,settingsTab)
+-- Main bar groups cosmetics separately from performance and settings.
+local tabs=table.clone(categories)
 local function updateTabs()
-    local visibleCount=0
     local activeVisible=false
+    local first=nil
     for _,cat in ipairs(tabs) do
-        local available=cat==settingsTab or cat==performanceTab or #names(cat)>0
+        local available=#names(cat)>0 or states[cat].selected~=nil
         local button=buttons[cat]
         if button then
             button.Visible=available
             if available then
-                button.Position=UDim2.fromOffset(6,6+visibleCount*27)
-                visibleCount+=1
+                first=first or cat
                 if cat==tab then activeVisible=true end
             end
         end
     end
-    if not activeVisible then
-        for _,cat in ipairs(tabs) do if buttons[cat] and buttons[cat].Visible then tab=cat; break end end
+    if tab~=settingsTab and tab~=performanceTab and not activeVisible and first then
+        tab=first; windowUI.lastCategory=first
         search.Text=""; list.CanvasPosition=Vector2.zero
         return true
     end
     return false
 end
 for i,cat in ipairs(tabs) do
-    local b=text(sidebar,"TextButton",cat,UDim2.fromOffset(6,6+(i-1)*27),UDim2.new(1,-12,0,24),C.text,C.tile)
-    b.TextSize=(cat==settingsTab or cat==performanceTab) and 12 or 13
-    b.TextWrapped=true
+    local category=cat
+    local width=(#cat>8) and 108 or 84
+    local b=text(windowUI.categoryBar,"TextButton",cat,UDim2.new(),UDim2.fromOffset(width,30),C.text,C.tile)
+    b.LayoutOrder=i; b.TextSize=13; b.TextWrapped=true
     buttons[cat]=b
-    b.Activated:Connect(function() tab=cat; search.Text=""; list.CanvasPosition=Vector2.zero; refresh() end)
+    b.Activated:Connect(function()
+        tab=category; windowUI.lastCategory=category
+        search.Text=""; list.CanvasPosition=Vector2.zero; refresh()
+    end)
+end
+do
+    local main={{"Accessories","Cosmetics"},{"FPS & Weather",performanceTab},{"Settings",settingsTab}}
+    for i,entry in ipairs(main) do
+        local key=entry[2]
+        local b=text(windowUI.mainBar,"TextButton",entry[1],UDim2.new((i-1)/3,4,0,3),UDim2.new(1/3,-8,0,32),C.text,C.tile)
+        b.TextSize=14; b.TextWrapped=true
+        windowUI.mainButtons[key]=b
+        b.Activated:Connect(function()
+            tab=key=="Cosmetics" and windowUI.lastCategory or key
+            updateTabs()
+            search.Text=""; list.CanvasPosition=Vector2.zero; refresh()
+        end)
+    end
 end
 updateTabs()
 connect(search:GetPropertyChangedSignal("Text"),function() list.CanvasPosition=Vector2.zero; refresh() end)
+windowUI.searchScope.Activated:Connect(function()
+    windowUI.searchAll=not windowUI.searchAll
+    list.CanvasPosition=Vector2.zero; refresh()
+end)
 resetTab.Activated:Connect(function() if states[tab] then reset(tab); saveConfig(false); refresh() end end)
 resetAll.Activated:Connect(function() for _,cat in ipairs(categories) do reset(cat) end; saveConfig(false); refresh() end)
 anchorButton.Activated:Connect(function()
@@ -3609,32 +3765,58 @@ local drag,origin,initial
 local function toggle()
     setVisible(not panel.Visible); drag=nil
 end
-title.InputBegan:Connect(function(i)
-    if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
-        drag=i; origin=i.Position; initial=panel.Position
-    end
-end)
+local function startDrag(i,mode)
+    if windowUI.maximized then return end
+    if i.UserInputType~=Enum.UserInputType.MouseButton1 and i.UserInputType~=Enum.UserInputType.Touch then return end
+    drag=i; origin=i.Position
+    initial={mode=mode,x=panel.Position.X.Offset,y=panel.Position.Y.Offset,w=panel.Size.X.Offset,h=panel.Size.Y.Offset}
+end
+title.InputBegan:Connect(function(i) startDrag(i,"move") end)
+windowUI.resize.InputBegan:Connect(function(i) startDrag(i,"resize") end)
 connect(UIS.InputChanged,function(i)
     if drag and (i==drag or (drag.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseMovement)) then
         local delta=i.Position-origin
-        panel.Position=UDim2.new(initial.X.Scale,initial.X.Offset+delta.X,initial.Y.Scale,initial.Y.Offset+delta.Y)
+        if initial.mode=="resize" then
+            local v=windowUI.viewport()
+            local f=math.max(scale.Scale,.01)
+            windowUI.w=math.clamp(initial.w+delta.X/f,windowUI.minW,math.max(windowUI.minW,(v.X-16)/f))
+            windowUI.h=math.clamp(initial.h+delta.Y/f,windowUI.minH,math.max(windowUI.minH,(v.Y-16)/f))
+        else
+            windowUI.x=initial.x+delta.X; windowUI.y=initial.y+delta.Y
+        end
+        fit()
     end
 end)
+local function finishDrag()
+    if not drag then return end
+    drag=nil
+    if not windowUI.maximized then
+        windowUI.x=panel.Position.X.Offset; windowUI.y=panel.Position.Y.Offset
+        windowUI.w=panel.Size.X.Offset; windowUI.h=panel.Size.Y.Offset
+        windowUI.saveBounds()
+    end
+end
 connect(UIS.InputEnded,function(i)
-    if i==drag then
-        drag=nil
-        savedPosition={x=panel.AbsolutePosition.X,y=panel.AbsolutePosition.Y}
-        saveConfig(false)
-    end
+    if i==drag or (drag and drag.UserInputType==Enum.UserInputType.MouseButton1 and i.UserInputType==Enum.UserInputType.MouseButton1) then finishDrag() end
 end)
-connect(UIS.WindowFocusReleased,function() drag=nil end)
+connect(UIS.WindowFocusReleased,finishDrag)
 connect(UIS.InputBegan,function(i,processed)
     if i.KeyCode==Enum.KeyCode.J and not UIS:GetFocusedTextBox() then toggle() end
     if not processed and not panel.Visible and not UIS:GetFocusedTextBox()
         and i.UserInputType==Enum.UserInputType.MouseButton1 then auraAttack.noteInput() end
 end)
-minimize.Activated:Connect(toggle)
-close.Activated:Connect(function() gui:Destroy() end)
+minimize.Activated:Connect(function() finishDrag(); setVisible(false) end)
+windowUI.launcher.Activated:Connect(function() setVisible(true); refresh() end)
+windowUI.maximize.Activated:Connect(function()
+    finishDrag()
+    if not windowUI.maximized then windowUI.saveBounds() end
+    windowUI.maximized=not windowUI.maximized
+    windowUI.maximize.Text=windowUI.maximized and "Restore" or "[]"
+    windowUI.maximize.TextSize=windowUI.maximized and 9 or 15
+    windowUI.resize.Visible=not windowUI.maximized
+    fit()
+end)
+close.Activated:Connect(function() finishDrag(); windowUI.saveBounds(); gui:Destroy() end)
 connect(RunService.PreSimulation,function()
     if closed then return end
     local now=os.clock()
@@ -3649,7 +3831,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.9 Original Animation]",r.sourceName,r.mode)
+                        warn("[V7.0 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -3740,7 +3922,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.9 AutoCapture]",result) end
+            if ok then learned=result else warn("[V7.0 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -3805,7 +3987,7 @@ gui.Destroying:Connect(function()
     overlay:Destroy()
 end)
 
--- V6.9: optional local contributor. No HTTP, uploads, account identifiers,
+-- V7.0: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
