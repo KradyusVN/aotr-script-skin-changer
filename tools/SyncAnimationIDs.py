@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge a ZeroXVN overnight JSON report into GitHub using authenticated gh CLI.
+"""Merge ZeroXVN overnight animation and mount reports using authenticated gh CLI.
 
 Usage:
     python SyncAnimationIDs.py "C:\\path\\to\\workspace\\AOTR_Overnight_Animations.json"
@@ -20,8 +20,15 @@ from pathlib import Path
 
 REPO = "KradyusVN/aotr-script-skin-changer"
 BRANCH = "main"
-REMOTE = "data/overnight_animation_ids.json"
-ENDPOINT = f"repos/{REPO}/contents/{REMOTE}"
+REPORTS = {
+    "AOTR_Overnight_Animations.json": "data/overnight_animation_ids.json",
+    "AOTR_Overnight_Anchors.json": "data/overnight_anchors.json",
+}
+BODY = {"Head", "Torso", "UpperTorso", "LowerTorso", "HumanoidRootPart", "LeftHand", "RightHand",
+        "LeftFoot", "RightFoot", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
+        "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}
+CATEGORIES = {"Accessories", "Cloaks", "Outfits", "Shirts", "Pants", "Ambiguous"}
+JOINTS = {"Weld", "Motor6D", "ManualWeld", "WeldConstraint", "RigidConstraint", "Motor"}
 MAX_BYTES = 4_000_000
 MAX_ROWS = 10_000
 PRIORITIES = {"Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4", "Unknown"}
@@ -63,13 +70,94 @@ def normalize(row):
     return result
 
 
-def parse(raw):
+def safe_path(value, maximum=1024):
+    if not isinstance(value, str) or not 1 <= len(value.encode("utf-8")) <= maximum:
+        raise ValueError("Invalid cosmetic path")
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ValueError("Invalid cosmetic path")
+    return value
+
+
+def vector(value, length, positive=False):
+    if not isinstance(value, list) or len(value) != length:
+        raise ValueError("Invalid mount vector")
+    if any(type(x) not in (float, int) or not -100 <= x <= 100 or not math.isfinite(x)
+           or (positive and x <= 0) for x in value):
+        raise ValueError("Invalid mount vector values")
+    return value
+
+
+def normalize_mount(row):
+    if not isinstance(row, dict):
+        raise ValueError("Mount must be an object")
+    name = safe_path(row.get("accessory"), 200)
+    if name.isdigit() or "preview" in name.lower() or "custom" in name.lower():
+        raise ValueError("Noncanonical cosmetic name")
+    for field, valid in (("category", CATEGORIES), ("body", BODY), ("rig", {"R6", "R15"}), ("jointClass", JOINTS)):
+        if not isinstance(row.get(field), str) or row[field] not in valid:
+            raise ValueError(f"Invalid mount {field}")
+    result = {
+        "accessory": name,
+        "category": row["category"], "rig": row["rig"], "body": row["body"],
+        "root": safe_path(row.get("root")), "attachedPart": safe_path(row.get("attachedPart")),
+        "cf": vector(row.get("cf"), 12), "size": vector(row.get("size"), 3, True),
+        "rootSize": vector(row.get("rootSize"), 3, True),
+        "jointClass": row["jointClass"], "jointName": row["jointClass"],
+        "bodyIsPart0": row.get("bodyIsPart0") is True,
+        "evidence": "Observed joint rest transform" if row.get("evidence") == "Observed joint rest transform"
+                    else "Active joint; stable body-relative transform",
+    }
+    for field in ("c0", "c1", "bindCF", "modelRootCF"):
+        if field in row:
+            result[field] = vector(row[field], 12)
+    if "modelRoot" in row:
+        result["modelRoot"] = safe_path(row["modelRoot"])
+        result["modelRootSize"] = vector(row.get("modelRootSize"), 3, True)
+    return result
+
+
+def mount_key(row):
+    return tuple(row[k].lower() if k == "accessory" else row[k]
+                 for k in ("category", "accessory", "rig", "body", "root", "jointClass"))
+
+
+def close(a, b, tolerance):
+    return len(a) == len(b) and all(abs(x-y) <= tolerance for x, y in zip(a, b))
+
+
+def mount_equal(a, b):
+    return (mount_key(a) == mount_key(b) and close(a["cf"], b["cf"], .06)
+            and close(a["size"], b["size"], .04) and close(a["rootSize"], b["rootSize"], .04))
+
+
+def mount_quality(row):
+    return 4 * ("modelRootCF" in row) + 2 * ("bindCF" in row) + ("modelRoot" in row)
+
+
+def merge_mounts(remote, local):
+    groups = {}
+    for row in remote + local:
+        bucket = groups.setdefault(mount_key(row), [])
+        for i, old in enumerate(bucket):
+            if mount_equal(old, row):
+                if mount_quality(row) > mount_quality(old):
+                    bucket[i] = row
+                break
+        else:
+            bucket.append(row)
+    result = [row for key in sorted(groups) for row in groups[key]]
+    if len(result) > MAX_ROWS:
+        raise ValueError("Merged mount database exceeds row limit")
+    return result
+
+
+def parse(raw, mounts=False):
     if len(raw) > MAX_BYTES:
         raise ValueError("JSON size limit reached")
     data = json.loads(raw)
     if not isinstance(data, list) or len(data) > MAX_ROWS:
         raise ValueError("Expected a bounded JSON array")
-    return [normalize(row) for row in data]
+    return [(normalize_mount if mounts else normalize)(row) for row in data]
 
 
 def key(row):
@@ -104,8 +192,8 @@ def gh(*args, payload=None):
     return run.stdout
 
 
-def remote_database():
-    info = json.loads(gh("--method", "GET", ENDPOINT, "-f", f"ref={BRANCH}"))
+def remote_database(endpoint, mounts):
+    info = json.loads(gh("--method", "GET", endpoint, "-f", f"ref={BRANCH}"))
     if info.get("type") != "file" or not info.get("sha"):
         raise ValueError("Remote database missing or not a file; refusing to overwrite")
     if info.get("size", 0) > MAX_BYTES:
@@ -113,59 +201,76 @@ def remote_database():
     if info.get("encoding") == "base64" and info.get("content"):
         raw = base64.b64decode(info["content"])
     else:
-        raw = gh("--method", "GET", "-H", "Accept: application/vnd.github.raw+json", ENDPOINT, "-f", f"ref={BRANCH}").encode("utf-8")
-    return info["sha"], parse(raw)
+        raw = gh("--method", "GET", "-H", "Accept: application/vnd.github.raw+json", endpoint, "-f", f"ref={BRANCH}").encode("utf-8")
+    return info["sha"], parse(raw, mounts)
 
 
-def sync(raw):
-    local = parse(raw)
-    sha, remote = remote_database()
-    result = merge(remote, local)
-    if result == sorted(remote, key=key):
-        print(f"[SYNC] No changes. {len(remote)} records.", flush=True)
+def sync(raw, filename):
+    mounts = filename == "AOTR_Overnight_Anchors.json"
+    endpoint = f"repos/{REPO}/contents/{REPORTS[filename]}"
+    local = parse(raw, mounts)
+    sha, remote = remote_database(endpoint, mounts)
+    result = merge_mounts(remote, local) if mounts else merge(remote, local)
+    old = merge_mounts([], remote) if mounts else sorted(remote, key=key)
+    if result == old:
+        print(f"[SYNC] {filename}: no changes. {len(remote)} records.", flush=True)
         return
-    previous = {key(row): row for row in remote}
-    added = sum(key(row) not in previous for row in result)
-    improved = sum(key(row) in previous and row != previous[key(row)] for row in result)
+    if mounts:
+        added = len(result) - len(old)
+        improved = sum(row not in old for row in result) - added
+    else:
+        previous = {key(row): row for row in remote}
+        added = sum(key(row) not in previous for row in result)
+        improved = sum(key(row) in previous and row != previous[key(row)] for row in result)
     payload = (json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if len(payload) > MAX_BYTES:
         raise ValueError("Merged JSON exceeds size limit")
     # SHA prevents clobbering a concurrent writer. Retry on the next interval.
-    gh("--method", "PUT", ENDPOINT, "--input", "-", payload={
-        "message": f"Animation scanner: {added} new, {improved} improved",
+    gh("--method", "PUT", endpoint, "--input", "-", payload={
+        "message": f"Cosmetic {filename}: {added} new, {improved} improved",
         "content": base64.b64encode(payload).decode("ascii"),
         "sha": sha,
         "branch": BRANCH,
     })
-    print(f"[SYNC] Published {added} new / {improved} improved. Total: {len(result)}.", flush=True)
+    print(f"[SYNC] {filename}: published {added} new / {improved} improved. Total: {len(result)}.", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("file", type=Path, help="AOTR_Overnight_Animations.json in the executor workspace")
+    parser.add_argument("file", type=Path, help="Executor workspace folder or path to AOTR_Overnight_Animations.json")
     parser.add_argument("--interval", type=int, default=60, help="Seconds between sync attempts (minimum 30)")
     parser.add_argument("--once", action="store_true", help="Sync once and exit")
     args = parser.parse_args()
     if not shutil.which("gh"):
         parser.error("Install GitHub CLI and run gh auth login first")
-    if args.file.name != "AOTR_Overnight_Animations.json":
-        parser.error("Select the scanner's AOTR_Overnight_Animations.json file")
-    print(f"Publishing validated cosmetic metadata to {REPO}/{REMOTE}. Ctrl+C stops.", flush=True)
-    last = None
+    if args.file.name in REPORTS:
+        workspace = args.file.parent
+    elif args.file.is_dir():
+        workspace = args.file
+    else:
+        parser.error("Select the existing executor workspace folder or either scanner JSON path")
+    print(f"Publishing validated animation IDs and mounts to {REPO}/data. Ctrl+C stops.", flush=True)
+    last = {}
     while True:
-        try:
-            if args.file.stat().st_size > MAX_BYTES:
-                raise ValueError("Local file exceeds size limit")
-            raw = args.file.read_bytes()
-            if raw != last:
-                sync(raw)
-                last = raw
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-            print(f"[WAIT] {error}. Existing GitHub data preserved.", flush=True)
-            if args.once:
-                return 1
+        failed = False
+        found = False
+        for filename in REPORTS:
+            source = workspace / filename
+            if not source.is_file():
+                continue
+            found = True
+            try:
+                if source.stat().st_size > MAX_BYTES:
+                    raise ValueError("Local file exceeds size limit")
+                raw = source.read_bytes()
+                if raw != last.get(filename):
+                    sync(raw, filename)
+                    last[filename] = raw
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                print(f"[WAIT] {filename}: {error}. Existing GitHub data preserved.", flush=True)
+                failed = True
         if args.once:
-            return 0
+            return int(failed or not found)
         time.sleep(max(30, args.interval))
 
 
