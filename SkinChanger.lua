@@ -1,4 +1,4 @@
--- AOT:R V7.0 | local cosmetic visualization only.
+-- ZeroXVN Hub | AOT:R V7.0 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
@@ -2825,7 +2825,7 @@ function windowUI.saveBounds()
     saveConfig(false)
 end
 fit()
-local title=text(panel,"TextLabel","AOT:R / COSMETIC LAB",UDim2.fromOffset(14,5),UDim2.new(1,-138,0,29))
+local title=text(panel,"TextLabel","ZeroXVN Hub",UDim2.fromOffset(14,5),UDim2.new(1,-138,0,29))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=19; title.Font=Enum.Font.GothamBold; title.Active=true
 local sub=text(panel,"TextLabel","V7.0  |  J: open / minimize",UDim2.fromOffset(15,32),UDim2.new(1,-144,0,17),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
@@ -2989,7 +2989,7 @@ local function signature(cat)
     return table.concat(names(cat),"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V7.0 DIAGNOSTIC =====")
+    print("===== ZeroXVN Hub V7.0 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
