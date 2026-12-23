@@ -10278,6 +10278,104 @@
     ]
   },
   {
+    "accessory": "Jester's Mallet",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:UpperTorso|MeshPart:UpperTorso",
+    "attachedPart": "UpperTorso",
+    "cf": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.7000000476837158,
+      1.6000001430511475,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      2,
+      1.6000001430511475,
+      1.0000003576278687
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      0,
+      0,
+      0,
+      1.0000001192092896,
+      0,
+      -7.450580596923828e-09,
+      0,
+      1.0000001192092896,
+      3.725290298461914e-09,
+      -7.450580596923828e-09,
+      3.725290298461914e-09,
+      1
+    ],
+    "modelRoot": "MeshPart:UpperTorso|MeshPart:UpperTorso",
+    "modelRootSize": [
+      2,
+      1.6000001430511475,
+      1.0000003576278687
+    ]
+  },
+  {
     "accessory": "Kenny's Hat",
     "category": "Accessories",
     "rig": "R15",
@@ -21453,6 +21551,104 @@
       -5.960464477539063e-08,
       1.30385160446167e-08,
       1.0000001192092896
+    ],
+    "modelRoot": "MeshPart:Plane.031|MeshPart:Plane.031",
+    "modelRootSize": [
+      9.793659210205078,
+      3.6948044300079346,
+      0.49324315786361694
+    ]
+  },
+  {
+    "accessory": "Vampiric Wings",
+    "category": "Accessories",
+    "rig": "R15",
+    "body": "UpperTorso",
+    "root": "MeshPart:Plane.031|MeshPart:Plane.031",
+    "attachedPart": "Plane.031",
+    "cf": [
+      0,
+      1.6200000047683716,
+      0.7089999914169312,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "size": [
+      2,
+      1.5200001001358032,
+      1.0000003576278687
+    ],
+    "rootSize": [
+      9.793659210205078,
+      3.6948044300079346,
+      0.49324315786361694
+    ],
+    "jointClass": "Weld",
+    "jointName": "Weld",
+    "bodyIsPart0": true,
+    "evidence": "Observed joint rest transform",
+    "c0": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "c1": [
+      0,
+      -1.6200000047683716,
+      -0.7089999914169312,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "bindCF": [
+      0,
+      1.6200000047683716,
+      0.7089999914169312,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "modelRootCF": [
+      0,
+      1.619999885559082,
+      0.7089996337890625,
+      1,
+      -2.7939677238464355e-09,
+      -8.940696716308594e-08,
+      -2.7939677238464355e-09,
+      1,
+      0,
+      -8.940696716308594e-08,
+      0,
+      0.9999998807907104
     ],
     "modelRoot": "MeshPart:Plane.031|MeshPart:Plane.031",
     "modelRootSize": [
