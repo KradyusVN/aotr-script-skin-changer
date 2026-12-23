@@ -14,6 +14,7 @@ import tempfile
 from blade_regressions import generate as blade_tests
 from catalog_regressions import generate as catalog_tests
 from runtime_regressions import generate as runtime_tests
+from widget_regressions import generate as widget_tests
 
 
 def run(*args):
@@ -42,13 +43,13 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='zeroxvn-hub-tests-') as directory:
         output = Path(directory)
-        tests = [blade_tests(args.source, output), catalog_tests(args.source, output), *runtime_tests(args.source, output)]
+        tests = [blade_tests(args.source, output), catalog_tests(args.source, output), *runtime_tests(args.source, output), widget_tests(args.source, output)]
         tint = output / 'test_tint.luau'
         run(sys.executable, Path(__file__).with_name('build_tint_test.py'), args.source, tint)
         tests.append(tint)
         for test in tests:
             run(args.luau, test)
-    print('PASS: whole-file Luau compilation, embedded data, blade geometry, texture tint, persistence and cleanup.', flush=True)
+    print('PASS: whole-file Luau compilation, embedded data, blade visibility, texture tint, widget dragging, persistence and cleanup.', flush=True)
 
 
 if __name__ == '__main__':

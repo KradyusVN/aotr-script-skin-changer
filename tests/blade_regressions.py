@@ -1,4 +1,4 @@
-"""Generate geometric regression checks from the current hub implementation."""
+"""Regression tests for native per-piece blades; generated from the current source."""
 from pathlib import Path
 
 mock = r'''
@@ -55,107 +55,123 @@ local function hand(rig,side) return namedModel(namedModel(rig,side.."Blade"),si
 local function parts(root) local result={} if root:IsA("BasePart") then table.insert(result,root) end for _,p in ipairs(root:GetDescendants()) do if p:IsA("BasePart") then table.insert(result,p) end end return result end
 local states={Blades={records={},hidden={}}}
 local overlay=object("Preview","Folder")
-local function copyVisual(cat,src,target,offset)
- local clone=object(src.Name,src.ClassName,target.CFrame*offset)
- clone.Size=src.Size;clone.Transparency=src.Transparency;clone.Parent=overlay
- table.insert(states[cat].records,{visual=clone,target=target,offset=offset,base=src.Transparency})
- return true
+local function cleanClone(src)
+ if src.failClone then return nil end
+ local clone=object(src.Name,src.ClassName,src.CFrame)
+ clone.Size=src.Size; clone.Transparency=src.Transparency
+ for _,child in ipairs(src.children) do
+  if child.ClassName=="SpecialMesh" then
+   local mesh=add(clone,object(child.Name,"SpecialMesh"))
+   mesh.MeshType=child.MeshType; mesh.Scale=child.Scale; mesh.Offset=child.Offset
+  end
+ end
+ return clone
 end
 local function hide(cat,part) states[cat].hidden[part]=true;part.LocalTransparencyModifier=1 end
 local adjustment={scale=1,x=0,y=0,z=0,pitch=0,yaw=0,roll=0}
 local bladeFit={get=function() return adjustment end}
 local cosmeticFit={}
 '''
+
 tests = r'''
-local source=object("Kazeshini","Model")
-local sh=add(source,object("LeftHand","Model"))
-local handleS=add(sh,object("Handle","MeshPart",CFrame.new(0,0,0)))
-handleS.Size=Vector3.new(.293759,6.041603,.238964)
-local bladeS1=add(sh,object("Blade_1","MeshPart",CFrame.new(0,-1.626091,.026154)))
-local bladeS2=add(sh,object("Blade_2","MeshPart",CFrame.new(0,-1.626091,.026154)))
-local ornament=add(sh,object("Decoration","MeshPart",CFrame.new(1,2,3)));ornament.Transparency=.35
-local root=add(sh,object("RootPart","Part"));root.Transparency=1
-local rig=object("Rig_Test","Model")
-local left=add(rig,object("LeftHand","Model"))
-local handleL=add(left,object("Handle","MeshPart",CFrame.new(5,10,3)*CFrame.Angles(.4,.5,.6)))
-local bladeL1=add(left,object("Blade_1","MeshPart",CFrame.new(5,15,3)))
-local bladeL2=add(left,object("Blade_2","MeshPart",CFrame.new(5,20,3)));bladeL2.Transparency=1
-local right=add(rig,object("RightHand","Model"))
-local handleR=add(right,object("Handle","MeshPart",CFrame.new(-5,10,3)*CFrame.Angles(.4,-.5,-.6)))
-local bladeR1=add(right,object("Blade_1","MeshPart",CFrame.new(-5,15,3)))
-local bladeR2=add(right,object("Blade_2","MeshPart",CFrame.new(-5,20,3)))
-buildBlades(source,rig)
-check(#states.Blades.records==8,"clone each visual source part once per hand; omit invisible root")
-check(states.Blades.visualByTarget[bladeL1]~=nil and states.Blades.visualByTarget[bladeR1]~=nil,"map native pieces for aura carriers")
-check(states.Blades.visualByTarget[bladeL2].Transparency==1,"broken native piece remains hidden")
-check(handleS.LocalTransparencyModifier==0 and bladeS1.LocalTransparencyModifier==0,"do not hide source assets")
-check(handleL.LocalTransparencyModifier==1 and bladeL2.LocalTransparencyModifier==1,"hide native handle and blade geometry")
-for _,r in ipairs(states.Blades.records) do
- check(r.bladePivot==(r.side=="Left" and handleL or handleR),"single stable anchor per hand")
- local initial=cosmeticFit.rigidWorld(r)
- if r.target~=r.bladePivot then r.target.CFrame=CFrame.new(900,800,700)*CFrame.Angles(1,2,3) end
- check(cosmeticFit.rigidWorld(r)==initial,"native segment motion cannot split skin geometry")
+local function fixture()
+ states.Blades={records={},hidden={}}
+ local src=object("Kazeshini","Model")
+ local sourceHand=add(src,object("LeftHand","Model"))
+ local handleS=add(sourceHand,object("Handle","MeshPart",CFrame.new(0,0,0)));handleS.Transparency=1
+ local bladeS1=add(sourceHand,object("Blade_1","MeshPart",CFrame.new(0,-1.626091,.026154)));bladeS1.Transparency=1
+ local bladeS2=add(sourceHand,object("Blade_2","MeshPart",CFrame.new(0,-1.626091,.026154)));bladeS2.Transparency=1
+ local decoration=add(sourceHand,object("Decoration","MeshPart"))
+ local rig=object("Rig_Test","Model")
+ local targets={}
+ for _,side in ipairs({"Left","Right"}) do
+  local handModel=add(rig,object(side.."Hand","Model"))
+  local x=side=="Left" and 5 or -5
+  local handle=add(handModel,object("Handle","MeshPart",CFrame.new(x,10,3)))
+  local blade1=add(handModel,object("Blade_1","MeshPart",CFrame.new(x,15,3)))
+  local blade2=add(handModel,object("Blade_2","MeshPart",CFrame.new(x,20,3)))
+  targets[side]={model=handModel,handle=handle,blade1=blade1,blade2=blade2}
+ end
+ return src,rig,{hand=sourceHand,handle=handleS,blade1=bladeS1,blade2=bladeS2,decoration=decoration},targets
 end
-handleL.CFrame=CFrame.new(30,-20,10)*CFrame.Angles(.8,1.2,-.4)
-for _,r in ipairs(states.Blades.bladeHands.Left.records) do check(handleL.CFrame:ToObjectSpace(cosmeticFit.rigidWorld(r))==r.bladeOffset,"source assembly remains rigid after hand motion") end
-check(bladeFit.handModel(source,"Right")==sh,"single-hand asset can be reused for opposite hand")
-local sr=add(source,object("RightHand","Model"));add(sr,object("Handle"))
-check(bladeFit.handModel(source,"Right")==sr,"prefer actual right-hand template")
-local sg=add(handleS,object("LeftGripAttachment","Attachment",CFrame.new(.2,.3,.4)))
-local tg=add(handleR,object("RightGripAttachment","Attachment",CFrame.new(-.2,-.3,-.4)))
-local a,b,method,pivot=bladeFit.grips(sh,right,"Right","Kazeshini")
-check(a==sg.WorldCFrame and b==tg.WorldCFrame and pivot==handleR and method=="Paired grip attachments","pair source and target hand-specific grips")
-add(handleS,object("LeftGripAttachment","Attachment",CFrame.new(100,100,100)))
-a,b,method,pivot=bladeFit.grips(sh,right,"Right","Kazeshini")
-check(method~="Paired grip attachments","reject ambiguous duplicate grip attachments")
-local sourceHand=add(sh,object("LeftHand","Part",CFrame.new(10,20,30)))
-local targetHand=add(left,object("LeftHand","Part",CFrame.new(50,60,70)))
-a,b,method,pivot=bladeFit.grips(sh,left,"Left","Kazeshini")
-check(a==sourceHand.CFrame and b==targetHand.CFrame and pivot==targetHand and method=="Hand reference","Kazeshini does not override an actual hand reference")
-sourceHand.Name="OldReference";targetHand.Name="OldReference"
-handleS.PivotOffset=CFrame.new(0,1.25,0)*CFrame.Angles(0,0,.6)
-handleL.PivotOffset=CFrame.new(.1,.2,.3)
-a,b,method,pivot=bladeFit.grips(sh,left,"Left","Kazeshini")
-check(a==handleS:GetPivot() and b==handleL:GetPivot() and method=="Handle grip pivots","preserve authored handle pivot offsets")
-sh.PrimaryPart=handleS;left.PrimaryPart=handleL
-a,b,method,pivot=bladeFit.grips(sh,left,"Left","Kazeshini")
-check(method=="Handle grip pivots" and pivot==handleL,"handle pivots precede arbitrary primary-part selection")
-sh.PrimaryPart=bladeS2;left.PrimaryPart=handleL
-a,b,method,pivot=bladeFit.grips(sh,left,"Left","Kazeshini")
-check(method=="Handle grip pivots" and pivot==handleL,"different primary parts must not override paired handles")
-local fallbackSource=object("FallbackSource","Model")
-local fallbackTarget=object("FallbackTarget","Model")
-local fallbackS=add(fallbackSource,object("Reference"));fallbackSource.PrimaryPart=fallbackS
-local fallbackT=add(fallbackTarget,object("Reference"));fallbackTarget.PrimaryPart=fallbackT
-a,b,method,pivot=bladeFit.grips(fallbackSource,fallbackTarget,"Left","Unknown")
-check(method=="Model reference (adjustable)","matching model references are explicitly adjustable fallback")
-fallbackT.Name="OtherReference"
-a,b,method,pivot=bladeFit.grips(fallbackSource,fallbackTarget,"Left","Unknown")
-check(method=="Part reference (adjustable)","arbitrary mismatched primary parts are not presented as a grip")
-local faintRecord
-for _,r in ipairs(states.Blades.records) do if r.visual.Name=="Decoration" and r.side=="Left" then faintRecord=r end end
-check(faintRecord and math.abs(faintRecord.visual.Transparency-.35)<1e-8,"original decorative transparency survives cloning")
-faintRecord.target.Transparency=.5
-check(math.abs(bladeFit.transparency(faintRecord)-.675)<1e-8,"native fading combines with original alpha")
-faintRecord.target.Transparency=1
-check(bladeFit.transparency(faintRecord)==1,"native sheath fully hides a translucent source")
-faintRecord.target.Transparency=0
-check(math.abs(bladeFit.transparency(faintRecord)-.35)<1e-8,"unsheathing restores exact source alpha")
+local function recordFor(target)
+ for _,record in ipairs(states.Blades.records) do if record.target==target then return record end end
+end
+local source,rig,templates,targets=fixture()
+targets.Left.blade2.Transparency=1; targets.Right.blade1.Transparency=.4
+buildBlades(source,rig)
+check(states.Blades.visualByTarget[targets.Left.blade1].Transparency==0,"hidden source template must display when its native piece is visible")
+check(#states.Blades.records==6,"replace only matching Handle and Blade_i pieces per hand")
+check(states.Blades.visualByTarget[targets.Left.handle].Transparency==0,"hidden template handle must follow native handle visibility")
+check(states.Blades.visualByTarget[targets.Left.blade2].Transparency==1,"native hidden blade remains hidden")
+check(states.Blades.visualByTarget[targets.Right.blade1].Transparency==.4,"native partial transparency is preserved")
+check(templates.handle.Transparency==1 and templates.blade1.Transparency==1,"source template transparency remains unchanged")
+check(templates.handle.LocalTransparencyModifier==0 and templates.blade1.LocalTransparencyModifier==0,"source assets remain untouched")
+check(not states.Blades.hidden[templates.decoration],"unmatched decoration is not used as a blade stage")
+check(targets.Left.handle.LocalTransparencyModifier==1 and targets.Left.blade1.LocalTransparencyModifier==1,"matched originals are hidden after creating replacements")
+local segment=recordFor(targets.Left.blade1)
+local handle=recordFor(targets.Left.handle)
+local initialSegment=cosmeticFit.rigidWorld(segment)
+local initialHandle=cosmeticFit.rigidWorld(handle)
+local motion=CFrame.new(1,2,3)*CFrame.Angles(.1,.2,.3)
+targets.Left.blade1.CFrame=motion*targets.Left.blade1.CFrame
+check(cosmeticFit.rigidWorld(segment)==motion*initialSegment,"native segment movement is followed by its own replacement")
+check(cosmeticFit.rigidWorld(handle)==initialHandle,"moving a native blade segment does not move the handle")
+for _,record in ipairs(states.Blades.records) do
+ check(record.follow==true and record.bladePivot==nil,"records use native per-piece motion and visibility")
+end
+targets.Left.blade1.Transparency=1; followVisibility(segment)
+check(segment.visual.Transparency==1,"sheathing or breaking hides the blade on the next render")
+targets.Left.blade1.Transparency=0; followVisibility(segment)
+check(segment.visual.Transparency==0,"unsheathing restores a hidden-template visual")
+check(bladeFit.rendered(targets.Left.blade1)==segment.visual,"auras resolve the displayed native counterpart")
+segment.visual.Parent=nil
+check(bladeFit.rendered(targets.Left.blade1)==targets.Left.blade1,"stale aura mappings fall back to native parts")
+source,rig,templates,targets=fixture()
+local missing=add(targets.Left.model,object("Blade_3","MeshPart"))
+templates.blade2.failClone=true
+buildBlades(source,rig)
+check(missing.LocalTransparencyModifier==0 and not states.Blades.hidden[missing],"native piece without source counterpart stays visible")
+check(targets.Left.blade2.LocalTransparencyModifier==0 and not states.Blades.hidden[targets.Left.blade2],"failed clone leaves its native counterpart visible")
+check(states.Blades.visualByTarget[targets.Left.blade2]==nil,"failed clone never adds an aura mapping")
+check(states.Blades.visualByTarget[targets.Left.blade1]~=nil,"a missing counterpart does not prevent other replacements")
+source,rig,templates,targets=fixture()
+local rightTemplate=add(source,object("RightHand","Model"))
+local rightHandle=add(rightTemplate,object("Handle","MeshPart"));rightHandle.Size=Vector3.new(9,8,7);rightHandle.Transparency=1
+buildBlades(source,rig)
+check(states.Blades.visualByTarget[targets.Right.handle].Size.X==9,"actual right-hand template is preferred")
+check(states.Blades.visualByTarget[targets.Left.handle].Size.X==1,"left hand retains its own source")
+check(targets.Right.blade1.LocalTransparencyModifier==0,"incomplete right template does not hide unprovided pieces")
+source,rig,templates,targets=fixture()
 adjustment={scale=2,x=.4,y=.2,z=-.6,pitch=30,yaw=-20,roll=15}
-local r1=bladeFit.transform(CFrame.new(1,2,3)*CFrame.Angles(.2,.3,.4),adjustment)
-local r2=bladeFit.transform(CFrame.new(2,4,6)*CFrame.Angles(.2,.3,.4),adjustment)
-local d=r1:ToObjectSpace(r2).Position.Magnitude
-check(math.abs(d-2*math.sqrt(14))<1e-7,"manual scaling preserves uniform relative distances")
-local empty=object("Empty","Model")
-check(bladeFit.grips(empty,empty,"Left","Kazeshini")==nil,"missing anchors fail without fabricated transforms")
-print("Blade regression assertions passed: "..pass)
+local sourceSize=templates.blade1.Size
+local mesh=add(templates.blade1,object("Mesh","SpecialMesh"));mesh.MeshType=Enum.MeshType.FileMesh;mesh.Scale=Vector3.new(1,2,3);mesh.Offset=Vector3.new(.1,.2,.3)
+buildBlades(source,rig)
+local scaled=states.Blades.visualByTarget[targets.Left.blade1]
+check(scaled.Size.X==sourceSize.X*2,"manual size adjustment remains supported")
+check(templates.blade1.Size.X==sourceSize.X and mesh.Scale.Y==2,"scaling never mutates source assets")
+check(scaled:FindFirstChildOfClass("SpecialMesh").Scale.Y==4,"file-mesh scale remains supported")
+check(math.abs(scaled:FindFirstChildOfClass("SpecialMesh").Offset.X-.2)<1e-8,"file-mesh offset scales coherently")
+local r1=bladeFit.transform(CFrame.new(1,2,3),adjustment)
+local r2=bladeFit.transform(CFrame.new(2,4,6),adjustment)
+check(math.abs(r1:ToObjectSpace(r2).Position.Magnitude-2*math.sqrt(14))<1e-7,"manual scaling retains relative distances")
+adjustment={scale=1,x=0,y=0,z=0,pitch=0,yaw=0,roll=0}
+source=object("BladeWithoutGrip","Model");local sourceHand=add(source,object("LeftHand","Model"));add(sourceHand,object("Blade_1","MeshPart"))
+rig=object("Rig_NoGrip","Model");local targetHand=add(rig,object("LeftHand","Model"));local native=add(targetHand,object("Blade_1","MeshPart",CFrame.new(2,3,4)))
+states.Blades={records={},hidden={}};buildBlades(source,rig)
+check(#states.Blades.records==1 and cosmeticFit.rigidWorld(states.Blades.records[1])==native.CFrame,"no grip metadata still uses the existing native piece frame")
+print("Blade compatibility assertions passed: "..pass)
 '''
 
 def generate(source_path, output_dir):
     source=Path(source_path).read_text()
-    impl=source[source.index('function bladeFit.gripAttachment('):source.index('local bodyNames =')]
+    record_helpers=source[source.index('local function addRecord('):source.index('function bladeFit.namedGrip(')]
+    impl=source[source.index('function bladeFit.namedGrip('):source.index('local bodyNames =')]
     rigid=source[source.index('function cosmeticFit.rigidWorld('):source.index('function cosmeticFit.finish(')]
+    start=source.index('if r.follow then')
+    end=source.index(' if cat=="Auras"',start)
+    follow='local function followVisibility(r) '+source[start:end]+' end\n'
     path=Path(output_dir)/'test_blades.luau'
     path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_text(mock+'\n'+impl+'\n'+rigid+'\n'+tests)
+    path.write_text(mock+'\n'+record_helpers+'\n'+impl+'\n'+rigid+'\n'+follow+'\n'+tests)
     return path

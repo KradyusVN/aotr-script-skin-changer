@@ -1,4 +1,4 @@
-# ZeroXVN Hub · AOT:R V7.4
+# ZeroXVN Hub · AOT:R V7.5
 
 Hub de visualización local de cosméticos. Usa los modelos disponibles en el cliente y conserva la configuración de las versiones anteriores.
 
@@ -10,13 +10,28 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KradyusVN/aotr-script
 
 La tecla **J** abre o minimiza el hub. El botón **X** lo cierra y restaura las modificaciones visuales que controla. Volver a ejecutarlo cierra primero la sesión anterior.
 
-## Cambios de V7.4
+## Cambios de V7.5
 
-### Kazeshini y montaje de espadas
+### Corrección de las espadas
 
-Las piezas del arma comparten ahora una referencia de movimiento por mano. Se conserva la posición relativa de la geometría original, aunque las piezas del arma nativa tengan transformaciones diferentes. La visibilidad nativa sigue controlando las piezas al guardarlas o romperlas, sin perder la transparencia del modelo original.
+Se restauró el sistema de montaje por piezas de V7.3. Cada `Handle` y `Blade_i` sigue el movimiento y la transparencia de su contraparte nativa.
 
-El montaje utiliza los puntos de agarre y referencias de mano disponibles. Se eliminó la excepción que obligaba a Kazeshini a coincidir por el centro del mango. Se respetan los pivotes del mango y se prefiere el modelo de la mano correspondiente. Cuando el modelo no proporciona una referencia inequívoca, se mantiene un montaje ajustable: **Blades → Show blade adjustments → Both / Left / Right**. No se añadieron ángulos ni desplazamientos inventados a partir de los registros de plantilla.
+Esto corrige dos regresiones de V7.4: una plantilla almacenada invisible podía dejar invisible la espada equipada, y se ocultaban piezas originales aunque su reemplazo no se hubiera creado. Ahora solo se oculta una pieza cuando su clon correspondiente está listo; si falta una plantilla o falla la clonación, la pieza original sigue visible.
+
+Kazeshini vuelve a usar el montaje anterior. Se conservan las correcciones manuales de posición, rotación y escala en **Blades → Show blade adjustments → Both / Left / Right**. La comprobación visual final del agarre requiere el cliente de Roblox.
+
+### Icono y contador de FPS movibles
+
+Abre el hub con **J** para disponer del cursor; el icono también permanece visible con el menú abierto. Mantén pulsado el botón izquierdo sobre el icono o el contador de FPS y arrástralo. En pantalla táctil, mantén el dedo sobre el elemento y arrastra.
+
+- Un clic corto en el icono abre o minimiza el hub; arrastrarlo no cambia la visibilidad del menú al soltar.
+- El contador se puede activar desde **FPS & Weather → Show FPS counter**.
+- Ambos elementos permanecen dentro de la pantalla y se reajustan al cambiar la resolución.
+- Sus posiciones se guardan al terminar el arrastre cuando el autoguardado está activo. **Settings → General → Save settings now** también las conserva.
+
+### Tema negro y blanco
+
+El fondo principal es negro, con paneles en gris oscuro y texto blanco. Los controles seleccionados y los botones claros usan texto negro para mantener el contraste. La paleta del editor de tintes continúa mostrando los colores que puedes aplicar a los cosméticos.
 
 ### Colores con texturas originales
 
@@ -53,15 +68,18 @@ El cierre y la reaparición del personaje limpian conexiones, referencias y visu
 
 ## Validación de esta versión
 
-El archivo completo compila con el compilador oficial de Luau. La suite de regresión extrae las funciones del archivo actual en cada ejecución y realiza **145 comprobaciones** mediante dobles controlados:
+El archivo completo compila con el compilador oficial de Luau. La suite de regresión extrae las funciones del archivo actual en cada ejecución y realiza comprobaciones de regresión mediante dobles controlados:
 
 | Área | Comprobaciones |
 | --- | ---: |
-| Geometría, agarres y transparencia de espadas | 41 |
+| Compatibilidad de espadas, plantillas ocultas y reemplazos parciales | 34 |
 | Catálogo, favoritos, caché y búsqueda | 17 |
 | Guardado, recuperación y validación de datos | 30 |
 | Cierre y aislamiento entre sesiones | 6 |
 | Tintes, texturas, efectos y accesorios independientes | 51 |
+| Arrastre, límites, clic y posiciones del icono y FPS | 47 |
+
+Las pruebas de espadas usan las funciones reales de creación y visibilidad. La regresión de plantilla oculta falla al ejecutarse contra V7.4 y pasa con el montaje restaurado.
 
 También se verifican los 45 registros de animación y los 350 candidatos de montaje integrados. Los registros de plantilla de espadas no se usan como montajes corporales confirmados.
 
