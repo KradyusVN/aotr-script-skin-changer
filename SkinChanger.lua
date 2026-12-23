@@ -1,14 +1,16 @@
--- AOT:R V6.8 | local cosmetic visualization only.
+-- AOT:R V6.9 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.8: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
+-- V6.9: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V6.8: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V6.9: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V6.8: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
+-- V6.9: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
 -- Body aura volume is calibrated once per root, not recentered on animated poses.
+-- V6.9: optional FPS & Weather tab with reversible local rendering preferences, cosmetic particle budget and FPS meter.
+-- No native gameplay particles, fog, hitboxes, physics, network state, FPS unlocker or engine flags changed.
 -- Toji pants foot preservation and earlier visual settings are retained.
 -- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
@@ -94,6 +96,187 @@ for _,cat in ipairs(categories) do states[cat] = {records={}, hidden={}, selecte
 local accessoryAnchor = "Auto"
 local anchors = {"Auto", "Head", "UpperTorso", "LowerTorso", "LeftHand", "RightHand"}
 local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true,hideOriginalBladeAura=true,contributionScanner=false}
+-- Performance and environment preferences are independent of cosmetic loadouts.
+-- All scene changes are opt-in and only affect local rendering.
+local performance={
+    options={shadows=false,postEffects=false,thumbnails=false,lightMenu=false,particles=1,hud=false,time="Original",sky="Original"},
+    times={"Original","Dawn","Day","Sunset","Night"},
+    hours={Dawn=6.5,Day=12,Sunset=18,Night=0},
+    skies={"Original","Clear","Cloudy","Overcast"},
+    clouds={Clear={Cover=.05,Density=.15},Cloudy={Cover=.65,Density=.45},Overcast={Cover=.94,Density=.65}},
+    lighting=game:GetService("Lighting"),
+    overrides={},fps=0,frames=0,seconds=0,nextSync=0,nextMenuCheck=0,nextThumbnail=0,failures=0
+}
+function performance.load(v)
+    if type(v)~="table" then return end
+    local o=performance.options
+    for _,k in ipairs({"shadows","postEffects","thumbnails","lightMenu","hud"}) do
+        if type(v[k])=="boolean" then o[k]=v[k] end
+    end
+    if table.find({1,.5,.25,0},v.particles) then o.particles=v.particles end
+    if table.find(performance.times,v.time) then o.time=v.time end
+    if table.find(performance.skies,v.sky) then o.sky=v.sky end
+end
+function performance.read(obj,prop)
+    return pcall(function() return obj[prop] end)
+end
+-- Remember the latest unmodified value, rather than forcing a guessed default.
+function performance.original(obj,prop,current)
+    local row=performance.overrides[obj]
+    local entry=row and row[prop]
+    if entry and current==entry.applied then return entry.original end
+    return current
+end
+function performance.write(obj,prop,value)
+    local ok,current=performance.read(obj,prop)
+    if not ok then performance.failures+=1; return end
+    local row=performance.overrides[obj] or {}
+    local entry=row[prop]
+    local original=performance.original(obj,prop,current)
+    if current~=value then
+        local wrote=pcall(function() obj[prop]=value end)
+        if not wrote then performance.failures+=1; return end
+        local readBack,actual=performance.read(obj,prop)
+        if not readBack then performance.failures+=1; return end
+        row[prop]={original=original,applied=actual}
+    elseif entry then
+        row[prop]={original=original,applied=current}
+    end
+    if next(row)~=nil then performance.overrides[obj]=row end
+end
+function performance.restore(obj,prop,entry)
+    if not obj.Parent then return end
+    local ok,current=performance.read(obj,prop)
+    if ok and current==entry.applied then
+        local restored=pcall(function() obj[prop]=entry.original end)
+        if not restored then performance.failures+=1 end
+    end
+end
+function performance.restoreAll()
+    for obj,row in pairs(performance.overrides) do
+        for prop,entry in pairs(row) do performance.restore(obj,prop,entry) end
+    end
+    table.clear(performance.overrides)
+    if performance.ownClouds then
+        performance.ownClouds:Destroy(); performance.ownClouds=nil
+    end
+end
+function performance.sync()
+    local o=performance.options
+    local wanted={}
+    performance.failures=0
+    local function want(obj,prop,value)
+        if not obj or not obj.Parent then return end
+        local row=wanted[obj] or {}
+        row[prop]=value; wanted[obj]=row
+    end
+    if o.shadows then want(performance.lighting,"GlobalShadows",false) end
+    if o.postEffects then
+        -- Limit to decorative bloom and sun rays. Do not suppress fog, blur,
+        -- color corrections, damage overlays or other native gameplay VFX.
+        local function decorativeEffects(parent)
+            if not parent then return end
+            for _,obj in ipairs(parent:GetChildren()) do
+                if obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect") then
+                    want(obj,"Enabled",false)
+                end
+            end
+        end
+        decorativeEffects(performance.lighting)
+        decorativeEffects(workspace.CurrentCamera)
+    end
+    if o.time~="Original" then
+        want(performance.lighting,"ClockTime",performance.hours[o.time])
+    end
+    local cloudPreset=performance.clouds[o.sky]
+    if cloudPreset then
+        local terrain=workspace:FindFirstChildOfClass("Terrain")
+        if terrain then
+            local clouds=nil
+            for _,obj in ipairs(terrain:GetChildren()) do
+                if obj:IsA("Clouds") and obj~=performance.ownClouds then clouds=obj; break end
+            end
+            if clouds then
+                if performance.ownClouds then
+                    performance.ownClouds:Destroy(); performance.ownClouds=nil
+                end
+            else
+                if not performance.ownClouds or not performance.ownClouds.Parent then
+                    local ok,created=pcall(function()
+                        local obj=Instance.new("Clouds")
+                        obj.Name="Preview_LocalWeatherClouds"
+                        obj.Parent=terrain
+                        return obj
+                    end)
+                    if ok then performance.ownClouds=created else performance.failures+=1 end
+                end
+                clouds=performance.ownClouds
+            end
+            if clouds then
+                want(clouds,"Enabled",true)
+                want(clouds,"Cover",cloudPreset.Cover)
+                want(clouds,"Density",cloudPreset.Density)
+            end
+        else performance.failures+=1 end
+    elseif performance.ownClouds then
+        performance.ownClouds:Destroy(); performance.ownClouds=nil
+    end
+    if o.particles<1 then
+        -- Only the previews created by this script; never the actual character,
+        -- NPCs, map or attack-indicator emitters.
+        for _,obj in ipairs(overlay:GetDescendants()) do
+            if obj:IsA("ParticleEmitter") then
+                local ok,current=performance.read(obj,"Rate")
+                if ok then
+                    local base=performance.original(obj,"Rate",current)
+                    want(obj,"Rate",math.clamp(base*o.particles,0,1000))
+                end
+            end
+        end
+    end
+    for obj,row in pairs(performance.overrides) do
+        for prop,entry in pairs(row) do
+            if not wanted[obj] or wanted[obj][prop]==nil then
+                performance.restore(obj,prop,entry)
+                row[prop]=nil
+            end
+        end
+        if next(row)==nil then performance.overrides[obj]=nil end
+    end
+    for obj,row in pairs(wanted) do
+        for prop,value in pairs(row) do performance.write(obj,prop,value) end
+    end
+end
+function performance.apply()
+    local ok=pcall(performance.sync)
+    if not ok then performance.failures+=1 end
+    performance.nextSync=os.clock()+1
+end
+function performance.tick(dt)
+    if type(dt)=="number" and dt>0 and dt<math.huge then
+        performance.frames+=1
+        performance.seconds+=dt
+        if performance.seconds>=.5 then
+            performance.fps=math.round(performance.frames/performance.seconds)
+            performance.frames=0; performance.seconds=0
+            if performance.hud then performance.hud.Text="FPS: "..tostring(performance.fps) end
+        end
+    end
+    if performance.hud then performance.hud.Visible=performance.options.hud end
+    local o=performance.options
+    if os.clock()>=performance.nextSync and (o.shadows or o.postEffects or o.time~="Original" or o.sky~="Original" or o.particles<1 or next(performance.overrides)) then
+        performance.apply()
+    end
+end
+function performance.preset(mode)
+    local o=performance.options
+    o.shadows=mode=="Maximum"
+    o.postEffects=mode~="Original"
+    o.thumbnails=mode~="Original"
+    o.lightMenu=mode~="Original"
+    o.particles=mode=="Maximum" and .25 or (mode=="Balanced" and .5 or 1)
+    performance.apply()
+end
 local contribution={running=false,status="Local collection disabled"}
 local profiles={}
 local legacyConfigPath="AOTR_CosmeticLab_v5_"..tostring(player.UserId)..".json"
@@ -308,6 +491,7 @@ if canPersist then
             if type(data.settings)=="table" then
                 for k,v in pairs(settings) do if type(data.settings[k])=="boolean" then settings[k]=data.settings[k] end end
             end
+            performance.load(data.performance)
             if data.version~=6.0 and data.version~=5.9 then settings.previewBeforeEquip=false end
             if data.version~=6.0 and data.version~=5.9 and data.version~=5.8 and data.version~=5.7 and data.version~=5.6 then settings.sortByValue=true end
             if type(data.anchorMemory)=="table" then
@@ -388,7 +572,7 @@ local function saveConfig(force)
     if not force and not settings.autoSave then return end
     if not canPersist then storageStatus="Session only: storage unavailable"; return end
     local ok,err=pcall(function()
-        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments}))
+        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments,performance=performance.options}))
     end)
     storageStatus=ok and "Settings saved" or ("Save error: "..tostring(err))
 end
@@ -659,7 +843,7 @@ function cosmeticFit.ensureFeet(ch,cat,known)
                     r.preservedFoot=true
                 end
             elseif not found then
-                warn("[V6.8 Toji] No visible foot mesh available for",name)
+                warn("[V6.9 Toji] No visible foot mesh available for",name)
             end
         end
     end
@@ -1230,7 +1414,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.8 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.9 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -1259,7 +1443,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.8] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.9] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1445,7 +1629,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.8 Original Animation]",r.sourceName,track)
+        warn("[V6.9 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1463,7 +1647,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.8 Original Animation]",r.sourceName,err)
+        warn("[V6.9 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1555,7 +1739,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.8 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.9 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1580,7 +1764,7 @@ local function buildWings(source,ch,cat,generic)
         else
             adjustment.scale=1
             scaleFailed=true
-            warn("[V6.8 Visual fit] Model scale unavailable:",source.Name)
+            warn("[V6.9 Visual fit] Model scale unavailable:",source.Name)
         end
     end
     local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
@@ -1643,7 +1827,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.8 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.9 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -2109,7 +2293,7 @@ function auraFit.syncOriginal(now)
 end
 
 function auraAttack.burst(group,visible,now)
-    if visible.auraAdjustment.rate<=0 or now-group.lastBurst<.15 then return end
+    if performance.options.particles<=0 or visible.auraAdjustment.rate<=0 or now-group.lastBurst<.15 then return end
     group.lastBurst=now
     -- One visible blade piece per hand, not every Blade_N segment.
     local emitters=visible.attackEmitters
@@ -2118,9 +2302,11 @@ function auraAttack.burst(group,visible,now)
     for _,e in ipairs(emitters or {}) do
         if e.Parent and remaining>0 then
             local count=e:GetAttribute("EmitCount")
-            if type(count)~="number" or count~=count then count=math.clamp(math.floor(e.Rate*.10+.5),1,12)
+            if type(count)~="number" or count~=count then
+                local base=performance.original(e,"Rate",e.Rate)
+                count=math.clamp(math.floor(base*.10+.5),1,12)
             else count=count*visible.auraAdjustment.rate end
-            count=math.min(remaining,math.clamp(math.floor(count),1,24))
+            count=math.min(remaining,math.clamp(math.floor(count*performance.options.particles+.5),1,24))
             e:Emit(count); remaining=remaining-count
         end
     end
@@ -2313,7 +2499,7 @@ function cosmeticFit.appendAccessory(ch,item)
             st.hidden[p]=nil
         end
     end
-    if not ok then warn("[V6.8 Accessory fit]",item,tostring(built)) end
+    if not ok then warn("[V6.9 Accessory fit]",item,tostring(built)) end
     return false,ok and "No compatible parts" or "Model could not be rebuilt"
 end
 function cosmeticFit.accessoryMessage()
@@ -2606,7 +2792,7 @@ if savedPosition then
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=19; title.Font=Enum.Font.GothamBold; title.Active=true
-local sub=text(panel,"TextLabel","V6.8 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+local sub=text(panel,"TextLabel","V6.9 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=12
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
@@ -2626,8 +2812,13 @@ local status=text(panel,"TextLabel","",UDim2.fromOffset(145,345),UDim2.new(1,-15
 status.TextWrapped=true; status.TextSize=12
 local resetTab=text(panel,"TextButton","Reset category",UDim2.fromOffset(12,392),UDim2.fromOffset(237,35),C.text,C.tile)
 local resetAll=text(panel,"TextButton","Reset all",UDim2.fromOffset(260,392),UDim2.new(1,-272,0,35),C.text,C.accent)
+performance.hud=text(gui,"TextLabel","FPS: --",UDim2.new(1,-126,0,12),UDim2.fromOffset(112,28),C.text,C.button)
+performance.hud.Visible=performance.options.hud
+performance.hud.Font=Enum.Font.GothamBold
+performance.hud.TextSize=14
 local tab="Blades"
 local settingsTab="Settings & Misc"
+local performanceTab="FPS & Weather"
 local buttons={}
 local closePreview
 local cursorState=nil
@@ -2648,7 +2839,12 @@ local function setVisible(visible)
     end
 end
 local function updateStatus()
-    local message=tab==settingsTab and storageStatus or states[tab].message
+    local message
+    if tab==settingsTab then message=storageStatus
+    elseif tab==performanceTab then
+        message=string.format("FPS: %d | %s | Sky: %s",performance.fps,performance.options.time,performance.options.sky)
+        if performance.failures>0 then message=message.." | Some effects unavailable" end
+    else message=states[tab].message end
     if tab=="Accessories" or tab=="Cloaks" then
         local original,static,loading=0,0,0
         for _,r in ipairs(states[tab].records) do
@@ -2678,7 +2874,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.8 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.9 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -2728,6 +2924,65 @@ local function control(label,callback,color)
     local b=text(list,"TextButton",label,UDim2.new(),UDim2.new(1,-7,0,32),C.text,color or C.tile)
     b.LayoutOrder=#list:GetChildren(); b.TextWrapped=true; b.TextSize=13
     b.Activated:Connect(callback)
+end
+function performance.controls()
+    local o=performance.options
+    local function changed()
+        performance.apply()
+        performance.nextMenuCheck=0
+        if performance.hud then performance.hud.Visible=o.hud end
+        saveConfig(true); refresh()
+    end
+    local function heading(label)
+        local h=text(list,"TextLabel",label,UDim2.new(),UDim2.new(1,-7,0,26),C.muted)
+        h.LayoutOrder=#list:GetChildren()
+        h.Font=Enum.Font.GothamBold
+        h.TextSize=13
+        h.TextXAlignment=Enum.TextXAlignment.Left
+    end
+    local function toggleOption(key,label)
+        control(label..": "..(o[key] and "ON" or "OFF"),function()
+            o[key]=not o[key]; changed()
+        end,o[key] and C.accent or C.tile)
+    end
+    heading("PERFORMANCE PRESETS")
+    control("Balanced FPS boost",function() performance.preset("Balanced"); changed() end,C.equip)
+    control("Maximum FPS boost",function() performance.preset("Maximum"); changed() end,C.equip)
+    control("Restore performance defaults",function() performance.preset("Original"); changed() end)
+    heading("INDIVIDUAL OPTIONS")
+    toggleOption("shadows","Disable dynamic shadows")
+    toggleOption("postEffects","Disable bloom & sun rays")
+    toggleOption("thumbnails","Disable catalog 3D thumbnails")
+    toggleOption("lightMenu","Reduce background catalog updates")
+    control("Cosmetic particles: "..math.round(o.particles*100).."% | change",function()
+        local values={1,.5,.25,0}
+        local index=table.find(values,o.particles) or 1
+        o.particles=values[index%#values+1]; changed()
+    end,o.particles<1 and C.accent or C.tile)
+    toggleOption("hud","Show FPS counter")
+    heading("TIME OF DAY | LOCAL")
+    for _,mode in ipairs(performance.times) do
+        local selected=mode
+        control((o.time==selected and "* " or "")..selected,function()
+            o.time=selected; changed()
+        end,o.time==selected and C.accent or C.tile)
+    end
+    heading("SKY / CLOUD COVER | LOCAL")
+    for _,mode in ipairs(performance.skies) do
+        local selected=mode
+        control((o.sky==selected and "* " or "")..selected,function()
+            o.sky=selected; changed()
+        end,o.sky==selected and C.accent or C.tile)
+    end
+    control("Restore original lighting & sky",function()
+        o.time="Original"; o.sky="Original"; changed()
+    end)
+    control("Reset all FPS & weather settings",function()
+        performance.preset("Original"); o.time="Original"; o.sky="Original"; o.hud=false
+        changed()
+    end,C.remove)
+    local note=text(list,"TextLabel","Local rendering only. No changes to fog, gameplay or other players. FPS gains vary by device. Closing the script restores changed scene properties.",UDim2.new(),UDim2.new(1,-7,0,66),C.muted)
+    note.LayoutOrder=#list:GetChildren(); note.TextWrapped=true; note.TextSize=12
 end
 function bladeFit.rebuild(name)
     if states.Blades.selected==name then apply("Blades",name) end
@@ -3073,7 +3328,7 @@ local function catalogRow(cat,name)
     local view=Instance.new("ViewportFrame",row)
     view.Position=UDim2.fromOffset(5,5); view.Size=UDim2.fromOffset(60,60); view.BackgroundColor3=C.bg; view.BorderSizePixel=0; round(view,6)
     view.Ambient=Color3.fromRGB(190,190,190)
-    local placeholder=text(view,"TextLabel","3D",UDim2.new(),UDim2.fromScale(1,1),C.muted)
+    local placeholder=text(view,"TextLabel",performance.options.thumbnails and "3D OFF" or "3D",UDim2.new(),UDim2.fromScale(1,1),C.muted)
     local preview=text(row,"TextButton","",UDim2.fromOffset(5,5),UDim2.fromOffset(60,60),C.text)
     preview.ZIndex=3; preview.Activated:Connect(function() openPreview(cat,name) end)
     local n=text(row,"TextLabel",name,UDim2.fromOffset(73,3),UDim2.new(1,-149,0,41),C.text)
@@ -3114,10 +3369,15 @@ local function catalogRow(cat,name)
 end
 -- Only render visible thumbnails, at most two per frame; discard offscreen geometry.
 local function updateThumbnails()
-    if not panel.Visible or tab==settingsTab then return end
+    if not panel.Visible or tab==settingsTab or tab==performanceTab or performance.options.thumbnails then return end
+    if performance.options.lightMenu then
+        local now=os.clock()
+        if now<performance.nextThumbnail then return end
+        performance.nextThumbnail=now+.15
+    end
     local top=list.AbsolutePosition.Y
     local bottom=top+list.AbsoluteSize.Y
-    local budget=2
+    local budget=performance.options.lightMenu and 1 or 2
     for _,item in ipairs(thumbnailQueue) do
         if item.row.Parent then
             local y=item.row.AbsolutePosition.Y
@@ -3139,13 +3399,18 @@ end
 refresh=function()
     table.clear(thumbnailQueue)
     for _,o in ipairs(list:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
-    local misc=tab==settingsTab
+    local misc=tab==settingsTab or tab==performanceTab
     search.Visible=not misc; resetTab.Visible=not misc
     anchorButton.Visible=tab=="Accessories"
     list.Position=UDim2.fromOffset(145,misc and 90 or (anchorButton.Visible and 156 or 123))
     list.Size=UDim2.new(1,-157,0,misc and 251 or (anchorButton.Visible and 185 or 218))
     info.Position=UDim2.fromOffset(147,misc and 62 or 98)
-    resetAll.Text=misc and "Reset cosmetics" or "Reset all"
+    resetAll.Text=tab==performanceTab and "Reset cosmetics only" or (misc and "Reset cosmetics" or "Reset all")
+    if tab==performanceTab then
+        info.Text="FPS Boost / Local Weather"
+        performance.controls()
+        updateStatus(); return
+    end
     if misc then
         info.Text="Settings / "..settingsPage
         local pages={"Contribute","General","Catalog","Wings & Clothing","Accessories","Blade Auras","Loadouts","Diagnostics"}
@@ -3300,17 +3565,17 @@ refresh=function()
     anchorButton.Text="Anchor: "..accessoryAnchor.." | multi-select"
     updateStatus()
 end
-local tabs=table.clone(categories); table.insert(tabs,settingsTab)
+local tabs=table.clone(categories); table.insert(tabs,performanceTab); table.insert(tabs,settingsTab)
 local function updateTabs()
     local visibleCount=0
     local activeVisible=false
     for _,cat in ipairs(tabs) do
-        local available=cat==settingsTab or #names(cat)>0
+        local available=cat==settingsTab or cat==performanceTab or #names(cat)>0
         local button=buttons[cat]
         if button then
             button.Visible=available
             if available then
-                button.Position=UDim2.fromOffset(6,6+visibleCount*30)
+                button.Position=UDim2.fromOffset(6,6+visibleCount*27)
                 visibleCount+=1
                 if cat==tab then activeVisible=true end
             end
@@ -3324,8 +3589,9 @@ local function updateTabs()
     return false
 end
 for i,cat in ipairs(tabs) do
-    local b=text(sidebar,"TextButton",cat,UDim2.fromOffset(6,6+(i-1)*30),UDim2.new(1,-12,0,27),C.text,C.tile)
-    b.TextSize=cat==settingsTab and 12 or 14
+    local b=text(sidebar,"TextButton",cat,UDim2.fromOffset(6,6+(i-1)*27),UDim2.new(1,-12,0,24),C.text,C.tile)
+    b.TextSize=(cat==settingsTab or cat==performanceTab) and 12 or 13
+    b.TextWrapped=true
     buttons[cat]=b
     b.Activated:Connect(function() tab=cat; search.Text=""; list.CanvasPosition=Vector2.zero; refresh() end)
 end
@@ -3383,7 +3649,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.8 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.9 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -3416,6 +3682,7 @@ local elapsed=0
 connect(RunService.PreRender,function(dt)
     if closed then return end
     elapsed+=dt
+    performance.tick(dt)
     if panel.Visible and not UIS.MouseIconEnabled then UIS.MouseIconEnabled=true end
     updateThumbnails()
     for _,cat in ipairs(categories) do
@@ -3473,7 +3740,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.8 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.9 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -3518,7 +3785,10 @@ connect(RunService.PreRender,function(dt)
             end
         end
         if learned then saveConfig(false) end
-        if updateTabs() or (tab~=settingsTab and signature(tab)~=catalogSignature) then refresh() else updateStatus() end
+        if not performance.options.lightMenu or (panel.Visible and os.clock()>=performance.nextMenuCheck) then
+            performance.nextMenuCheck=os.clock()+3
+            if updateTabs() or (tab~=settingsTab and tab~=performanceTab and signature(tab)~=catalogSignature) then refresh() else updateStatus() end
+        elseif panel.Visible then updateStatus() end
     end
 end)
 connect(player.CharacterAdded,function()
@@ -3530,11 +3800,12 @@ gui.Destroying:Connect(function()
     closed=true
     setVisible(false)
     for _,c in ipairs(connections) do c:Disconnect() end
+    performance.restoreAll()
     for _,cat in ipairs(categories) do reset(cat) end
     overlay:Destroy()
 end)
 
--- V6.8: optional local contributor. No HTTP, uploads, account identifiers,
+-- V6.9: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
@@ -3944,6 +4215,7 @@ end
 
 if player.Character and settings.autoCapture then pcall(accessoryRig.capture,player.Character) end
 loadSelection(initialSelection,accessoryAnchor)
+performance.apply()
 refresh()
 setVisible(not settings.hideOnStart)
 if settings.contributionScanner then contribution.start() else print("[Contribute] Optional local reports: Settings > Contribute. Nothing is uploaded.") end
