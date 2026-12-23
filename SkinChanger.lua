@@ -1,13 +1,14 @@
--- AOT:R V6.7.2 | local cosmetic visualization only.
+-- AOT:R V6.8 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.7.2: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
+-- V6.8: full-weapon local attack trails; fit all displayed blade pieces and visible handle per hand.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V6.7.2: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V6.8: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V6.7.2: independent accessory editors and item-scoped rebuilds; saved visual adjustments across all categories.
+-- V6.8: multi-wing equip, independent accessory editors, higher-contrast menu and stable root-local body auras.
+-- Body aura volume is calibrated once per root, not recentered on animated poses.
 -- Toji pants foot preservation and earlier visual settings are retained.
 -- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
@@ -149,7 +150,7 @@ function bladeFit.reset(name)
         if row then row[bladeFit.side]=nil; if next(row)==nil then bladeFit.adjustments[name]=nil end end
     end
 end
-local auraFit={adjustments={},side="Both",expanded=false,originals={},nextOriginalScan=0}
+local auraFit={adjustments={},side="Both",expanded=false,originals={},nextOriginalScan=0,bodyMountCache=setmetatable({},{__mode="k"})}
 auraFit.bounds={
     scale={.25,4,1,.1},particle={.1,4,1,.1},rate={0,3,1,.1},
     x={-5,5,0,.1},y={-5,5,0,.1},z={-5,5,0,.1},
@@ -658,7 +659,7 @@ function cosmeticFit.ensureFeet(ch,cat,known)
                     r.preservedFoot=true
                 end
             elseif not found then
-                warn("[V6.7.2 Toji] No visible foot mesh available for",name)
+                warn("[V6.8 Toji] No visible foot mesh available for",name)
             end
         end
     end
@@ -1229,7 +1230,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.7.2 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.8 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -1258,7 +1259,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.7.2] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.8] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1444,7 +1445,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.7.2 Original Animation]",r.sourceName,track)
+        warn("[V6.8 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1462,7 +1463,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.7.2 Original Animation]",r.sourceName,err)
+        warn("[V6.8 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1554,7 +1555,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.7.2 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.8 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1579,7 +1580,7 @@ local function buildWings(source,ch,cat,generic)
         else
             adjustment.scale=1
             scaleFailed=true
-            warn("[V6.7.2 Visual fit] Model scale unavailable:",source.Name)
+            warn("[V6.8 Visual fit] Model scale unavailable:",source.Name)
         end
     end
     local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
@@ -1642,7 +1643,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.7.2 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.8 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -1928,38 +1929,72 @@ function auraAttack.scaleSequence(sequence,scale)
     end
     return NumberSequence.new(points)
 end
--- Character volume from actual body pieces, excluding accessories, weapons and gear.
+-- Calibrate a stable root-local body volume from the rest joints, not the
+-- current running/swinging pose. Cache it across manual aura adjustments.
+-- Only direct avatar body parts are included, not gear or cosmetics.
 function auraFit.bodyBounds(r)
-    local now=os.clock()
-    if r.boundsSize and now<(r.nextBounds or 0) then return r.boundsCenter,r.boundsSize end
     local root=r.target
+    local cached=auraFit.bodyMountCache[root]
+    if cached then return cached.center,cached.size end
+    local ch=root.Parent
+    local graph={[root]={}}
+    local body={}
+    for _,p in ipairs(ch:GetChildren()) do
+        if p:IsA("BasePart") and (bodyNames[p.Name] or p.Name=="Left Arm" or p.Name=="Right Arm"
+            or p.Name=="Left Leg" or p.Name=="Right Leg") then
+            body[#body+1]=p
+            graph[p]=graph[p] or {}
+        end
+    end
+    for _,j in ipairs(ch:GetDescendants()) do
+        if j:IsA("Motor6D") and graph[j.Part0] and graph[j.Part1] then
+            local a,b=j.Part0,j.Part1
+            local cf=j.C0*j.C1:Inverse()
+            table.insert(graph[a],{part=b,cf=cf})
+            table.insert(graph[b],{part=a,cf=cf:Inverse()})
+        end
+    end
+    local rest={[root]=CFrame.new()}
+    local queue={root}
+    local i=1
+    while i<=#queue do
+        local p=queue[i]; i+=1
+        for _,edge in ipairs(graph[p]) do
+            if not rest[edge.part] then
+                rest[edge.part]=rest[p]*edge.cf
+                table.insert(queue,edge.part)
+            end
+        end
+    end
     local lo=Vector3.new(math.huge,math.huge,math.huge)
     local hi=Vector3.new(-math.huge,-math.huge,-math.huge)
     local count=0
-    for _,p in ipairs(root.Parent:GetChildren()) do
-        if p:IsA("BasePart") and bodyNames[p.Name] and (p.Position-root.Position).Magnitude<15 then
-            local cf=root.CFrame:ToObjectSpace(p.CFrame)
+    for _,p in ipairs(body) do
+        -- If a rig lacks a rest joint, use its current root-relative position
+        -- once. Never repeatedly sample animation-dependent positions.
+        local cf=rest[p] or root.CFrame:ToObjectSpace(p.CFrame)
+        if cf.Position.Magnitude<15 then
             local half=p.Size*.5
-            for _,x in ipairs({-1,1}) do
-                for _,y in ipairs({-1,1}) do
-                    for _,z in ipairs({-1,1}) do
-                        local q=cf:PointToWorldSpace(Vector3.new(half.X*x,half.Y*y,half.Z*z))
-                        lo=Vector3.new(math.min(lo.X,q.X),math.min(lo.Y,q.Y),math.min(lo.Z,q.Z))
-                        hi=Vector3.new(math.max(hi.X,q.X),math.max(hi.Y,q.Y),math.max(hi.Z,q.Z))
-                    end
-                end
-            end
+            local x,y,z=cf.RightVector,cf.UpVector,cf.LookVector
+            local radius=Vector3.new(
+                math.abs(x.X)*half.X+math.abs(y.X)*half.Y+math.abs(z.X)*half.Z,
+                math.abs(x.Y)*half.X+math.abs(y.Y)*half.Y+math.abs(z.Y)*half.Z,
+                math.abs(x.Z)*half.X+math.abs(y.Z)*half.Y+math.abs(z.Z)*half.Z)
+            local a,b=cf.Position-radius,cf.Position+radius
+            lo=Vector3.new(math.min(lo.X,a.X),math.min(lo.Y,a.Y),math.min(lo.Z,a.Z))
+            hi=Vector3.new(math.max(hi.X,b.X),math.max(hi.Y,b.Y),math.max(hi.Z,b.Z))
             count+=1
         end
     end
-    if count==0 then r.boundsCenter=Vector3.zero; r.boundsSize=Vector3.new(3,5,2)
+    local center,size
+    if count==0 then center=Vector3.zero; size=Vector3.new(3,5,2)
     else
-        r.boundsCenter=(lo+hi)*.5
-        local size=hi-lo
-        r.boundsSize=Vector3.new(math.clamp(size.X+.35,.25,30),math.clamp(size.Y+.35,.25,30),math.clamp(size.Z+.35,.25,30))
+        center=(lo+hi)*.5
+        local extent=hi-lo
+        size=Vector3.new(math.clamp(extent.X+.35,.25,30),math.clamp(extent.Y+.35,.25,30),math.clamp(extent.Z+.35,.25,30))
     end
-    r.nextBounds=now+.15
-    return r.boundsCenter,r.boundsSize
+    auraFit.bodyMountCache[root]={center=center,size=size}
+    return center,size
 end
 function auraAttack.fitCarrier(r)
     local displayed=r.bodyAura and r.target or bladeFit.rendered(r.target)
@@ -2143,11 +2178,13 @@ function auraFit.makeCarrier(source,target,emitters,side,body)
             if body then
                 -- A BasePart volume, rather than a point attachment, surrounds the avatar.
                 clone.Parent=v
-                pcall(function()
-                    clone.Shape=Enum.ParticleEmitterShape.Box
-                    clone.ShapeStyle=Enum.ParticleEmitterShapeStyle.Volume
-                    clone.LockedToPart=true
-                end)
+                -- Keep previously emitted particles in the local carrier frame.
+                -- Separate guarded properties so a shape compatibility failure
+                -- cannot prevent locking particles to the avatar.
+                pcall(function() clone.LockedToPart=true end)
+                pcall(function() clone.VelocityInheritance=0 end)
+                pcall(function() clone.Shape=Enum.ParticleEmitterShape.Box end)
+                pcall(function() clone.ShapeStyle=Enum.ParticleEmitterShapeStyle.Volume end)
             elseif e.Parent and e.Parent:IsA("Attachment") then
                 local a=Instance.new("Attachment",v)
                 a.CFrame=e.Parent.CFrame
@@ -2276,7 +2313,7 @@ function cosmeticFit.appendAccessory(ch,item)
             st.hidden[p]=nil
         end
     end
-    if not ok then warn("[V6.7.2 Accessory fit]",item,tostring(built)) end
+    if not ok then warn("[V6.8 Accessory fit]",item,tostring(built)) end
     return false,ok and "No compatible parts" or "Model could not be rebuilt"
 end
 function cosmeticFit.accessoryMessage()
@@ -2515,7 +2552,19 @@ local function names(cat)
     return out
 end
 -- UI
-local C={bg=Color3.fromRGB(16,19,27),panel=Color3.fromRGB(24,29,40),tile=Color3.fromRGB(33,39,53),accent=Color3.fromRGB(105,83,190),text=Color3.fromRGB(238,241,249),muted=Color3.fromRGB(153,165,190)}
+local C={
+    bg=Color3.fromRGB(10,14,22),panel=Color3.fromRGB(19,27,41),
+    tile=Color3.fromRGB(36,49,67),accent=Color3.fromRGB(77,55,163),
+    text=Color3.fromRGB(250,252,255),muted=Color3.fromRGB(212,224,239),
+    edge=Color3.fromRGB(88,109,139),button=Color3.fromRGB(14,21,33),
+    equip=Color3.fromRGB(22,90,65),remove=Color3.fromRGB(132,47,64)
+}
+function C.outline(obj,color)
+    local line=Instance.new("UIStroke",obj)
+    line.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    line.Color=color or C.edge; line.Thickness=1; line.Transparency=.12
+    return line
+end
 local gui=Instance.new("ScreenGui")
 gui.Name="LocalBladePreview_AOTR"
 gui.ResetOnSpawn=false
@@ -2530,15 +2579,20 @@ local function frame(parent,pos,size,color)
 end
 local function text(parent,kind,value,pos,size,color,bg)
     local o=Instance.new(kind,parent)
-    o.Position=pos; o.Size=size; o.Text=value; o.Font=Enum.Font.GothamMedium
-    o.TextSize=13; o.TextColor3=color or C.text; o.BorderSizePixel=0
+    o.Position=pos; o.Size=size; o.Text=value
+    o.Font=kind=="TextButton" and Enum.Font.GothamBold or Enum.Font.GothamMedium
+    o.TextSize=14; o.TextColor3=color or C.text; o.BorderSizePixel=0
+    o.TextTransparency=0
     o.BackgroundTransparency=bg and 0 or 1
-    if bg then o.BackgroundColor3=bg; round(o) end
+    if bg then
+        o.BackgroundColor3=bg; round(o)
+        C.outline(o,bg==C.accent and C.muted or C.edge)
+    end
     return o
 end
 local panel=frame(gui,UDim2.new(0,25,0.5,-220),UDim2.fromOffset(570,440),C.bg)
 panel.Active=true; round(panel,14)
-local stroke=Instance.new("UIStroke",panel); stroke.Color=Color3.fromRGB(65,72,96); stroke.Transparency=.25
+local stroke=C.outline(panel); stroke.Thickness=1.5
 local scale=Instance.new("UIScale",panel)
 local function fit()
     local camera=workspace.CurrentCamera
@@ -2551,25 +2605,25 @@ if savedPosition then
     panel.Position=UDim2.fromOffset(math.clamp(savedPosition.x,0,math.max(0,view.X-70)),math.clamp(savedPosition.y,0,math.max(0,view.Y-60)))
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
-title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=17; title.Active=true
-local sub=text(panel,"TextLabel","V6.7.2 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
-sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
+title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=19; title.Font=Enum.Font.GothamBold; title.Active=true
+local sub=text(panel,"TextLabel","V6.8 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=12
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
 local sidebar=frame(panel,UDim2.fromOffset(12,62),UDim2.fromOffset(122,315),C.panel); round(sidebar)
 local search=text(panel,"TextBox","",UDim2.fromOffset(145,62),UDim2.new(1,-157,0,32),C.text,C.tile)
-search.PlaceholderText="Search cosmetics..."; search.ClearTextOnFocus=false
+search.PlaceholderText="Search cosmetics..."; search.PlaceholderColor3=C.muted; search.ClearTextOnFocus=false
 local info=text(panel,"TextLabel","",UDim2.fromOffset(147,98),UDim2.new(1,-161,0,24),C.muted)
-info.TextXAlignment=Enum.TextXAlignment.Left; info.TextSize=11
+info.TextXAlignment=Enum.TextXAlignment.Left; info.TextSize=12
 local anchorButton=text(panel,"TextButton","Anchor: Auto",UDim2.fromOffset(145,123),UDim2.new(1,-157,0,28),C.text,C.tile)
 anchorButton.Visible=false
 local list=Instance.new("ScrollingFrame",panel)
 list.Position=UDim2.fromOffset(145,123); list.Size=UDim2.new(1,-157,0,218)
-list.BackgroundTransparency=1; list.BorderSizePixel=0; list.ScrollBarThickness=4
+list.BackgroundTransparency=1; list.BorderSizePixel=0; list.ScrollBarThickness=6; list.ScrollBarImageColor3=C.muted
 list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y
 local layout=Instance.new("UIListLayout",list); layout.Padding=UDim.new(0,5); layout.SortOrder=Enum.SortOrder.LayoutOrder
 local status=text(panel,"TextLabel","",UDim2.fromOffset(145,345),UDim2.new(1,-157,0,34),C.muted)
-status.TextWrapped=true; status.TextSize=11
+status.TextWrapped=true; status.TextSize=12
 local resetTab=text(panel,"TextButton","Reset category",UDim2.fromOffset(12,392),UDim2.fromOffset(237,35),C.text,C.tile)
 local resetAll=text(panel,"TextButton","Reset all",UDim2.fromOffset(260,392),UDim2.new(1,-272,0,35),C.text,C.accent)
 local tab="Blades"
@@ -2612,6 +2666,8 @@ local function updateStatus()
     for cat,b in pairs(buttons) do
         b.Text=(states[cat] and states[cat].selected and "* " or "  ")..cat
         b.BackgroundColor3=cat==tab and C.accent or C.tile
+        local outline=b:FindFirstChildOfClass("UIStroke")
+        if outline then outline.Color=cat==tab and C.muted or C.edge end
     end
 end
 local refresh
@@ -2622,7 +2678,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.7.2 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.8 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -2670,7 +2726,7 @@ local function diagnostic()
 end
 local function control(label,callback,color)
     local b=text(list,"TextButton",label,UDim2.new(),UDim2.new(1,-7,0,32),C.text,color or C.tile)
-    b.LayoutOrder=#list:GetChildren(); b.TextWrapped=true; b.TextSize=12
+    b.LayoutOrder=#list:GetChildren(); b.TextWrapped=true; b.TextSize=13
     b.Activated:Connect(callback)
 end
 function bladeFit.rebuild(name)
@@ -2699,12 +2755,12 @@ function bladeFit.controls()
         local display=string.format("%.2f",value)
         if bladeFit.side=="Both" and math.abs(left-right)>.001 then display=string.format("L %.2f / R %.2f",left,right) end
         local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,34),C.tile)
-        round(row,6); row.LayoutOrder=#list:GetChildren()
+        round(row,6); C.outline(row); row.LayoutOrder=#list:GetChildren()
         local caption=text(row,"TextLabel",label.."  "..display,UDim2.fromOffset(6,0),UDim2.new(1,-82,1,0),C.text)
-        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=11; caption.TextWrapped=true
+        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=13; caption.TextWrapped=true
         for i,sign in ipairs({-1,1}) do
-            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.bg)
-            b.TextSize=16
+            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.button)
+            b.TextSize=18
             b.Activated:Connect(function() bladeFit.change(name,key,sign); bladeFit.rebuild(name) end)
         end
     end
@@ -2751,12 +2807,12 @@ function auraFit.controls()
         local display=string.format("%.2f",value)
         if not body and auraFit.side=="Both" and math.abs(left-right)>.001 then display=string.format("L %.2f / R %.2f",left,right) end
         local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,34),C.tile)
-        round(row,6); row.LayoutOrder=#list:GetChildren()
+        round(row,6); C.outline(row); row.LayoutOrder=#list:GetChildren()
         local caption=text(row,"TextLabel",label.."  "..display,UDim2.fromOffset(6,0),UDim2.new(1,-82,1,0),C.text)
-        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=11; caption.TextWrapped=true
+        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=13; caption.TextWrapped=true
         for i,sign in ipairs({-1,1}) do
-            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.bg)
-            b.TextSize=16
+            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.button)
+            b.TextSize=18
             b.Activated:Connect(function() auraFit.change(name,key,sign); auraFit.rebuild(name) end)
         end
     end
@@ -2780,13 +2836,13 @@ function cosmeticFit.fields(cat,name)
     for _,field in ipairs({{"scale","Scale"},{"x","Position X"},{"y","Position Y"},{"z","Position Z"},{"pitch","Rotation X"},{"yaw","Rotation Y"},{"roll","Rotation Z"}}) do
         local key,label=field[1],field[2]
         local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,34),C.tile)
-        round(row,6); row.LayoutOrder=#list:GetChildren()
+        round(row,6); C.outline(row); row.LayoutOrder=#list:GetChildren()
         local unit=key=="scale" and "x" or ((key=="pitch" or key=="yaw" or key=="roll") and " deg" or "")
         local caption=text(row,"TextLabel",label.."  "..string.format("%.2f",v[key])..unit,UDim2.fromOffset(6,0),UDim2.new(1,-82,1,0),C.text)
-        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=11; caption.TextWrapped=true
+        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=13; caption.TextWrapped=true
         for i,sign in ipairs({-1,1}) do
-            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.bg)
-            b.TextSize=16
+            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.button)
+            b.TextSize=18
             b.Activated:Connect(function()
                 cosmeticFit.change(cat,name,key,sign)
                 cosmeticFit.rebuild(cat,name)
@@ -2871,9 +2927,7 @@ local function chooseItem(cat,name)
         local index=table.find(selected,name)
         if index then table.remove(selected,index)
         else
-            if isWings(name) then
-                for j=#selected,1,-1 do if isWings(selected[j]) then table.remove(selected,j) end end
-            end
+            -- Every distinct wing is an independent accessory.
             table.insert(selected,name)
         end
         ok=apply(cat,selected)
@@ -3015,6 +3069,7 @@ local function catalogRow(cat,name)
     local editable=cat=="Accessories" and selectedItem(cat,name)
     local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,special and 116 or (editable and 100 or 70)),selectedItem(cat,name) and C.accent or C.tile)
     round(row,8); row.LayoutOrder=#list:GetChildren()
+    C.outline(row,selectedItem(cat,name) and C.muted or C.edge)
     local view=Instance.new("ViewportFrame",row)
     view.Position=UDim2.fromOffset(5,5); view.Size=UDim2.fromOffset(60,60); view.BackgroundColor3=C.bg; view.BorderSizePixel=0; round(view,6)
     view.Ambient=Color3.fromRGB(190,190,190)
@@ -3022,12 +3077,12 @@ local function catalogRow(cat,name)
     local preview=text(row,"TextButton","",UDim2.fromOffset(5,5),UDim2.fromOffset(60,60),C.text)
     preview.ZIndex=3; preview.Activated:Connect(function() openPreview(cat,name) end)
     local n=text(row,"TextLabel",name,UDim2.fromOffset(73,3),UDim2.new(1,-149,0,41),C.text)
-    n.TextXAlignment=Enum.TextXAlignment.Left; n.TextWrapped=true; n.TextSize=13; n.Font=Enum.Font.GothamBold
+    n.TextXAlignment=Enum.TextXAlignment.Left; n.TextWrapped=true; n.TextSize=14; n.Font=Enum.Font.GothamBold
     local desc=settings.showValues and valueLabel(cat,name) or (selectedItem(cat,name) and "Selected" or "Available")
     local v=text(row,"TextLabel",desc,UDim2.fromOffset(73,44),UDim2.new(1,-149,0,21),C.text)
-    v.TextXAlignment=Enum.TextXAlignment.Left; v.TextSize=10; v.TextWrapped=true
-    local action=text(row,"TextButton",not available and "Missing" or (selectedItem(cat,name) and "Remove" or "Equip"),UDim2.new(1,-70,0,18),UDim2.fromOffset(65,33),C.text,C.bg)
-    action.TextSize=12
+    v.TextXAlignment=Enum.TextXAlignment.Left; v.TextSize=12; v.TextWrapped=true
+    local action=text(row,"TextButton",not available and "Missing" or (selectedItem(cat,name) and "Remove" or "Equip"),UDim2.new(1,-70,0,18),UDim2.fromOffset(65,33),C.text,not available and C.button or (selectedItem(cat,name) and C.remove or C.equip))
+    action.TextSize=13
     action.Activated:Connect(function()
         if not available then states[cat].message="Model unavailable in this place"; updateStatus(); return end
         if settings.previewBeforeEquip and not selectedItem(cat,name) then openPreview(cat,name)
@@ -3036,7 +3091,7 @@ local function catalogRow(cat,name)
     end)
     if editable and not special then
         local edit=text(row,"TextButton","Edit adjustments",UDim2.fromOffset(8,72),UDim2.new(1,-16,0,23),C.text,C.bg)
-        edit.TextSize=11
+        edit.TextSize=13
         edit.Activated:Connect(function() cosmeticFit.openAccessory(name) end)
     end
     if special then
@@ -3130,11 +3185,13 @@ refresh=function()
         end
         if settingsPage=="Wings & Clothing" then
         adjust("Clothing scale",clothingScale,.03,.9,1.25,"Outfits",function(v) clothingScale=v end)
-        local wingName=nil
-        for _,name in ipairs(accessoryList(states.Accessories.selected)) do
-            if isWings(name) then wingName=name; break end
-        end
-        if wingName then
+        for _,equippedName in ipairs(accessoryList(states.Accessories.selected)) do
+            local wingName=equippedName
+            if isWings(wingName) then
+            control("Edit "..wingName,function()
+                tab="Accessories"; search.Text=""
+                cosmeticFit.openAccessory(wingName)
+            end,C.accent)
             local v=wingAdjustments[wingName] or {height=0,depth=0,yaw=0,pitch=0}
             control("Anchor: "..wingName..(wingName=="Ulquiorra's Wings" and " / Bambietta reference" or " / Auto"),function() diagnostic() end)
             local function setWing(key,value)
@@ -3149,6 +3206,7 @@ refresh=function()
                 wingAdjustments[wingName]=nil; wingPresets[wingName]=nil
                 apply("Accessories",states.Accessories.selected); saveConfig(false); refresh()
             end)
+            end
         end
         control("Reset visual adjustments",function()
             clothingScale=1.04; table.clear(wingAdjustments); table.clear(wingPresets)
@@ -3267,7 +3325,7 @@ local function updateTabs()
 end
 for i,cat in ipairs(tabs) do
     local b=text(sidebar,"TextButton",cat,UDim2.fromOffset(6,6+(i-1)*30),UDim2.new(1,-12,0,27),C.text,C.tile)
-    b.TextSize=cat==settingsTab and 11 or 13
+    b.TextSize=cat==settingsTab and 12 or 14
     buttons[cat]=b
     b.Activated:Connect(function() tab=cat; search.Text=""; list.CanvasPosition=Vector2.zero; refresh() end)
 end
@@ -3325,7 +3383,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.7.2 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.8 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -3372,7 +3430,8 @@ connect(RunService.PreRender,function(dt)
                             m.root.CFrame=m.target.CFrame*off
                         end
                     end
-                else r.visual.CFrame=cosmeticFit.rigidWorld(r) end
+                elseif cat~="Auras" then r.visual.CFrame=cosmeticFit.rigidWorld(r) end
+                -- Aura carriers receive exactly one final world transform below.
                 if r.preservedFoot then
                     local ch=player.Character
                     local hum=ch and ch:FindFirstChildOfClass("Humanoid")
@@ -3414,13 +3473,21 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.7.2 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.8 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
             if s.selected then
                 local stale=s.character~=ch or s.rig~=rig or s.retry==true
                 if not stale then for _,r in ipairs(s.records) do if not r.target.Parent or not r.visual.Parent or not ch or not r.target:IsDescendantOf(ch) then stale=true; break end end end
+                if not stale and cat=="Auras" and ch then
+                    local root=ch:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        for _,r in ipairs(s.records) do
+                            if r.bodyAura and r.target~=root then stale=true; break end
+                        end
+                    end
+                end
                 if not stale and (cat=="Accessories" or cat=="Cloaks") and ch then
                     if s.missing then
                         for name in pairs(s.missing) do
@@ -3467,7 +3534,7 @@ gui.Destroying:Connect(function()
     overlay:Destroy()
 end)
 
--- V6.7.2: optional local contributor. No HTTP, uploads, account identifiers,
+-- V6.8: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
