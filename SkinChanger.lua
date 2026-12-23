@@ -1,5 +1,5 @@
 -- ZeroXVN Hub | AOT:R V7.10 | cosmetics and optional titan-grab input.
--- V7.10 hotfix: reconcile native blade topology after temporary hand/skill swaps.
+-- V7.10 hotfix: reconcile native blade and aura topology after temporary hand/skill swaps.
 -- V7.10: English interface and Misc titan-grab key automation with a saved 1-20 keys/s slider.
 -- V7.10: four primary sections, responsive grouped categories and compact settings cards.
 -- V7.10: editable persistent loadout names, legacy migration and separate rename/save actions.
@@ -1579,7 +1579,7 @@ if p:IsA("BasePart") and p.Name:match("^Blade_%d+$") then inBlade=true end if p:
 end if p~=handModel then return false end return inBlade or (inHandle and namedAura) end
 function auraFit.syncOriginal(now) local state=states.Auras if not settings.hideOriginalBladeAura or not state.selected or #state.records==0 then
 if next(auraFit.originals) then auraFit.restoreOriginal() end return end local rig=getRig() if not rig then auraFit.restoreOriginal(); return end if now>=auraFit.nextOriginalScan then
-auraFit.nextOriginalScan=now+.35 local wanted={} for _,side in ipairs({"Left","Right"}) do local model=hand(rig,side) if model then local native=auraAttack.findNative(model) local replaceNative=false
+auraFit.nextOriginalScan=now+.35 local wanted={} for _,side in ipairs({"Left","Right"}) do local model=bladeFit.liveHand(rig,side) if model then local native=auraAttack.findNative(model) local replaceNative=false
 for _,group in ipairs(state.attackHands or {}) do if group.hand==model and group.trail.Parent and settings.attackAuraEffects then replaceNative=true; break end end
 for _,obj in ipairs(model:GetDescendants()) do if auraFit.isBladeVfx(obj,model,native,replaceNative) then wanted[obj]=true end end end end for obj,entry in pairs(auraFit.originals) do
 if not wanted[obj] then auraFit.restoreOne(obj,entry) end end for obj in pairs(wanted) do if not auraFit.originals[obj] then local ok,value=pcall(function() return obj.Transparency end)
@@ -1609,7 +1609,7 @@ r.idleEmitters=idle; r.attackEmitters=attack; r.auraBindings=bindings r.bodyAura
 local function buildAura(source,rig) local emitters={} if source:IsA("ParticleEmitter") then table.insert(emitters,source) end
 for _,e in ipairs(source:GetDescendants()) do if e:IsA("ParticleEmitter") then table.insert(emitters,e) end end if auraFit.isBody(source.Name) then local ch=player.Character
 local root=ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")) if root and root:IsA("BasePart") and #emitters>0 then
-auraFit.makeCarrier(source,root,emitters,"Body",true) end return end local template=auraAttack.findTemplate(source) for _,side in ipairs({"Left","Right"}) do local t=hand(rig,side) if t then
+auraFit.makeCarrier(source,root,emitters,"Body",true) end return end states.Auras.bladeTargets=bladeFit.snapshot(rig) local template=auraAttack.findTemplate(source) for _,side in ipairs({"Left","Right"}) do local t=bladeFit.liveHand(rig,side) if t then
 local records={} for _,p in ipairs(parts(t)) do if p.Name:match("^Blade_%d+$") and (#emitters>0 or template) then table.insert(records,auraFit.makeCarrier(source,p,emitters,side,false)) end end
 auraAttack.attach(source,t,records,emitters,template) end end end
 function cosmeticFit.rigidWorld(r) local pivot=r.fitPivot if pivot and pivot.Parent and r.fitBaseOffset and r.cosmeticAdjustment then
@@ -3215,7 +3215,7 @@ local learned=false if currentRoot and ch and settings.autoCapture then
 local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.10 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
 local stale=rootChanged or s.character~=ch or s.rig~=rig or (s.retry==true and os.clock()>=(s.retryAt or 0))
 if not stale then for _,r in ipairs(s.records) do if not r.target.Parent or not r.visual.Parent or not ch or not r.target:IsDescendantOf(ch) then stale=true; break end end end
-if not stale and cat=="Blades" and rig then
+if not stale and rig and (cat=="Blades" or (cat=="Auras" and not auraFit.isBody(s.selected))) then
  stale=bladeFit.targetsChanged(s.bladeTargets,bladeFit.snapshot(rig))
 end
 if not stale and cat=="Auras" and ch then local root=ch:FindFirstChild("HumanoidRootPart") if root then for _,r in ipairs(s.records) do if r.bodyAura and r.target~=root then stale=true; break end end
