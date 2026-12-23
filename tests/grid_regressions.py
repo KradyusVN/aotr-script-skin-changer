@@ -34,7 +34,7 @@ local panel=object("Frame"); panel.Visible=true; panel.Size=UDim2.fromOffset(800
 local list=object("ScrollingFrame",panel)
 list.AbsoluteSize=point(776,220); list.AbsoluteWindowSize=point(776,220); list.AbsoluteCanvasSize=point(776,1200); list.CanvasPosition=point(0,300)
 local scale={Scale=1}
-local windowUI={}
+local windowUI={listContent=list,scroll={jump=function(y) list.CanvasPosition=Vector2.new(0,y) end}}
 local performance={options={thumbnails=false,lightMenu=false}}
 local settingsTab="Settings"; local performanceTab="Performance"; local tab="Accessories"
 local settings={showValues=true,previewBeforeEquip=false}

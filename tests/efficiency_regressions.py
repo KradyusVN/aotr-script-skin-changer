@@ -81,6 +81,7 @@ local performanceTab="FPS & Weather"
 local catalogSignature=nil
 local list={}
 local Vector2={zero={}}
+windowUI.scroll={jump=function(y) list.CanvasPosition={X=0,Y=y} end,stop=function() end}
 local close={}
 local closed=false
 local UIS={MouseIconEnabled=false,MouseBehavior="Locked"}

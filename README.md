@@ -1,4 +1,4 @@
-# ZeroXVN Hub · AOT:R V7.6
+# ZeroXVN Hub · AOT:R V7.7
 
 Hub de visualización local de cosméticos. Usa los modelos disponibles en el cliente y conserva la configuración de las versiones anteriores.
 
@@ -9,6 +9,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KradyusVN/aotr-script
 ```
 
 La tecla **J** abre o minimiza el hub. El botón **X** lo cierra y restaura las modificaciones visuales que controla. Volver a ejecutarlo cierra primero la sesión anterior.
+
+## Novedad de V7.7: rueda del ratón más suave
+
+El catálogo y las listas de ajustes del menú principal ahora se desplazan con una transición gradual al usar la rueda. La animación se adapta al tiempo entre fotogramas y frena al acercarse a su destino. Al invertir la rueda, se descarta el recorrido pendiente en la dirección anterior.
+
+Roblox sigue gestionando la entrada de la rueda, la barra de desplazamiento y el control táctil. El hub suaviza únicamente la posición visual del contenido, con un solo contenedor; no añade otro desplazamiento a cada paso de rueda. Al pulsar una tarjeta se conserva su posición bajo el cursor. El cambio de pestaña, los filtros, las vistas previas, el redimensionado y el cierre sincronizan o cancelan la animación pendiente.
+
+El suavizado está activo por defecto en la lista principal; no requiere cambiar ajustes ni el cargador.
 
 ## Novedades de V7.6
 
@@ -108,8 +116,9 @@ El archivo completo compila con el compilador oficial de Luau. La suite de regre
 | Arrastre, límites, clic y posiciones del icono y FPS | 47 |
 | Reutilización del catálogo, recursos tardíos y mantenimiento del menú | 51 |
 | Cuadrícula, acciones, escalado, desplazamiento y caché de miniaturas | 231 |
+| Suavizado de rueda, cambios de sentido, navegación, barra y control táctil | 84 |
 
-En total son **534 comprobaciones**, además de la compilación del archivo completo. Estas verificaciones comprueban el comportamiento del código; no representan una medición de FPS en el juego.
+En total son **618 comprobaciones**, además de la compilación del archivo completo. Estas verificaciones comprueban el comportamiento del código; no representan una medición de FPS en el juego.
 
 Las pruebas de espadas usan las funciones reales de creación y visibilidad. La regresión de plantilla oculta falla al ejecutarse contra V7.4 y pasa con el montaje restaurado.
 
