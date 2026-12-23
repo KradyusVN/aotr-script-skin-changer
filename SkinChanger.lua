@@ -1,12 +1,13 @@
--- AOT:R V6.4 | local cosmetic visualization only.
+-- AOT:R V6.5 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.4: passive blade auras plus local attack trails/bursts; other categories preserved.
+-- V6.5: passive blade auras plus local attack trails/bursts; other categories preserved.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls, damage changes, or original Trail edits.
--- V6.4: 44 observed animation IDs, named mount observations, position presets only for Ulquiorra.
--- Bambietta uses automatic mounting; legacy Bambietta presets are ignored.
+-- V6.5: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
+-- V6.5: per-blade/per-hand scale, offsets, rotation; aura carriers follow rendered blades.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
 -- Only authorized/available local models and normal animation loading; no server state edits.
 -- Reuses the V6.0 configuration schema and path intentionally.
@@ -108,8 +109,44 @@ local wingAdjustments={} -- optional corrections, keyed by model name
 local anchorMemory={}
 local wingPresets={}
 local requiredWings={ ["Bambietta's Wings"]=true,["Ulquiorra's Wings"]=true }
-local presetWings={ ["Ulquiorra's Wings"]=true }
-local presetOffsets={Angel={0,-3.998,.016},Susanoo={0,-3,0}}
+local presetWings={} -- obsolete presets are never loaded or displayed
+local presetOffsets={}
+local bladeFit={adjustments={},side="Both",expanded=false}
+bladeFit.bounds={
+    scale={.25,4,1,.1},x={-5,5,0,.1},y={-5,5,0,.1},z={-5,5,0,.1},
+    pitch={-180,180,0,15},yaw={-180,180,0,15},roll={-180,180,0,15}
+}
+function bladeFit.sanitize(v)
+    local out={}
+    for key,b in pairs(bladeFit.bounds) do
+        local n=type(v)=="table" and v[key] or nil
+        if type(n)~="number" or n~=n or math.abs(n)==math.huge then n=b[3] end
+        out[key]=math.clamp(n,b[1],b[2])
+    end
+    return out
+end
+function bladeFit.get(name,side)
+    local row=bladeFit.adjustments[name]
+    return bladeFit.sanitize(row and row[side])
+end
+function bladeFit.change(name,key,sign)
+    local row=bladeFit.adjustments[name] or {}
+    local b=bladeFit.bounds[key]
+    if not b then return end
+    for _,side in ipairs(bladeFit.side=="Both" and {"Left","Right"} or {bladeFit.side}) do
+        local v=bladeFit.get(name,side)
+        v[key]=math.clamp(math.round((v[key]+sign*b[4])*100)/100,b[1],b[2])
+        row[side]=v
+    end
+    bladeFit.adjustments[name]=row
+end
+function bladeFit.reset(name)
+    if bladeFit.side=="Both" then bladeFit.adjustments[name]=nil
+    else
+        local row=bladeFit.adjustments[name]
+        if row then row[bladeFit.side]=nil; if next(row)==nil then bladeFit.adjustments[name]=nil end end
+    end
+end
 local function validAnchor(v)
     if type(v)~="table" or type(v.body)~="string" or #v.body>60 or type(v.root)~="string" or #v.root>300 then return false end
     if type(v.cf)~="table" or #v.cf~=12 or type(v.size)~="table" or #v.size~=3 then return false end
@@ -193,6 +230,13 @@ if canPersist then
                     end
                 end
             end
+            if type(data.bladeAdjustments)=="table" then
+                for name,v in pairs(data.bladeAdjustments) do
+                    if type(name)=="string" and #name<=200 and type(v)=="table" then
+                        bladeFit.adjustments[name]={Left=bladeFit.sanitize(v.Left),Right=bladeFit.sanitize(v.Right)}
+                    end
+                end
+            end
             if type(data.wingPresets)=="table" then
                 for name,mode in pairs(data.wingPresets) do
                     if presetWings[name] and presetOffsets[mode] then wingPresets[name]=mode end
@@ -222,7 +266,7 @@ local function saveConfig(force)
     if not force and not settings.autoSave then return end
     if not canPersist then storageStatus="Session only: storage unavailable"; return end
     local ok,err=pcall(function()
-        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets}))
+        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments}))
     end)
     storageStatus=ok and "Settings saved" or ("Save error: "..tostring(err))
 end
@@ -256,6 +300,7 @@ local function clear(cat)
     s.character = nil
     s.missing=nil
     s.attackHands=nil
+    s.visualByTarget=nil
 end
 local function reset(cat)
     clear(cat)
@@ -326,20 +371,79 @@ local function copyVisual(cat,source,target,offset,replace,follow)
     if replace then hide(cat,target) end
     return true
 end
+-- Resolve a grip in the model's own coordinates, without changing the real hand.
+function bladeFit.namedGrip(model,side)
+    for _,name in ipairs({side.."GripAttachment","GripAttachment","LeftGripAttachment","RightGripAttachment","Grip"}) do
+        local match=nil
+        for _,o in ipairs(model:GetDescendants()) do
+            if o:IsA("Attachment") and o.Name==name and o.Parent and o.Parent:IsA("BasePart") then
+                if match then match=nil; break end
+                match=o
+            end
+        end
+        if match then return match.WorldCFrame end
+    end
+end
+function bladeFit.grips(sourceModel,targetModel,side,name)
+    local gripS=bladeFit.namedGrip(sourceModel,side)
+    local gripT=bladeFit.namedGrip(targetModel,side)
+    if gripS and gripT then return gripS,gripT,"Matching grip attachments" end
+    local sh=getPart(sourceModel,"Handle")
+    local th=getPart(targetModel,"Handle")
+    local lower=name:lower()
+    local special=lower:find("kazeshini",1,true)~=nil or lower:find("kazenishi",1,true)~=nil
+    -- Kazeshini has unusual geometry. Prefer the real handle to a blade center
+    -- when both templates contain a handle. Do not invent a fixed angle.
+    if special and sh and th then return sh.CFrame,th.CFrame,"Kazeshini handle alignment" end
+    local sa=getPart(sourceModel,side.."Hand") or getPart(sourceModel,"LeftHand") or getPart(sourceModel,"RightHand")
+    local ta=getPart(targetModel,side.."Hand") or getPart(targetModel,side=="Left" and "RightHand" or "LeftHand")
+    if sa and ta then return sa.CFrame,ta.CFrame,"Hand anchor" end
+    if sh and th then return sh.CFrame,th.CFrame,"Handle alignment" end
+    if gripS and th then return gripS,gripT or th.CFrame,"Grip to handle (estimated)" end
+    if sh and gripT then return sh.CFrame,gripT,"Handle to grip (estimated)" end
+    -- If the source lacks a matching grip, keep the corresponding live part's
+    -- rest position and scale around the nearest available hand/handle.
+    return nil,(ta or th) and (ta or th).CFrame or nil,"Original-piece fallback (adjustable)"
+end
+function bladeFit.transform(relative,v)
+    return CFrame.new(v.x,v.y,v.z)
+        *CFrame.Angles(math.rad(v.pitch),math.rad(v.yaw),math.rad(v.roll))
+        *CFrame.new(relative.Position*v.scale)*relative.Rotation
+end
+function bladeFit.rendered(target)
+    local map=states.Blades.visualByTarget
+    local visual=map and map[target]
+    if visual and visual.Parent then return visual end
+    return target
+end
 local function buildBlades(source,rig)
+    local sState=states.Blades
+    sState.visualByTarget={}
     for _,side in ipairs({"Left","Right"}) do
-        local t = hand(rig,side)
-        local s = namedModel(source,side.."Hand") or namedModel(source,"LeftHand")
+        local t=hand(rig,side)
+        local s=namedModel(source,side.."Hand") or namedModel(source,"LeftHand") or namedModel(source,"RightHand")
         if t and s then
-            local ta = getPart(t,"LeftHand") or getPart(t,"RightHand")
-            local sa = getPart(s,side.."Hand") or getPart(s,"LeftHand")
+            local sourceGrip,targetGrip,method=bladeFit.grips(s,t,side,source.Name)
+            local adj=bladeFit.get(source.Name,side)
             for _,p in ipairs(parts(t)) do
                 if p.Name:match("^Blade_%d+$") or p.Name=="Handle" then
-                    local template = getPart(s,p.Name)
+                    local template=getPart(s,p.Name)
                     if template then
-                        local offset = CFrame.new()
-                        if ta and sa then offset = p.CFrame:ToObjectSpace(ta.CFrame * sa.CFrame:ToObjectSpace(template.CFrame)) end
-                        copyVisual("Blades",template,p,offset,true,true)
+                        local pivot=targetGrip or p.CFrame
+                        local rel=sourceGrip and sourceGrip:ToObjectSpace(template.CFrame) or pivot:ToObjectSpace(p.CFrame)
+                        local world=pivot*bladeFit.transform(rel,adj)
+                        if copyVisual("Blades",template,p,p.CFrame:ToObjectSpace(world),true,true) then
+                            local r=sState.records[#sState.records]
+                            r.visual.Size=template.Size*adj.scale
+                            local mesh=r.visual:FindFirstChildOfClass("SpecialMesh")
+                            if mesh and mesh.MeshType==Enum.MeshType.FileMesh then
+                                mesh.Scale=mesh.Scale*adj.scale
+                                mesh.Offset=mesh.Offset*adj.scale
+                            end
+                            r.side=side
+                            r.gripMethod=method
+                            sState.visualByTarget[p]=r.visual
+                        end
                     end
                 end
             end
@@ -952,7 +1056,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.4 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.5 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -981,7 +1085,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.4] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.5] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1089,6 +1193,30 @@ function accessoryRig.bestMount(mounts,root)
     end
     return chosen
 end
+-- Reuse Bambietta's mount, not her animation or bone transforms.
+function accessoryRig.bambiettaMount(ch,torso)
+    local entry=sourceFor("Accessories","Bambietta's Wings")
+    local source=entry and entry.object
+    local root=source and (findWingRoot(source) or getPart(source))
+    if not root then return nil end
+    local rest=wingRestFrames(source,root)
+    local mounts=accessoryRig.mounts(source,ch,"Accessories")
+    local picked=accessoryRig.bestMount(mounts,root)
+    if picked and rest[picked] then
+        local m=mounts[picked]
+        return m.target,m.offset*rest[picked]:Inverse(),"Bambietta: "..m.method
+    end
+    local target,offset=accessoryRig.memory(source,root,ch,"Accessories")
+    if target and offset then return target,offset,"Bambietta: learned mount" end
+    local reference=wingRootOnCharacter(ch,"Bambietta's Wings")
+    local cf,method=wingOffset(source,root,torso,reference,rest)
+    if not cf then return nil end
+    local adj=wingAdjustments["Bambietta's Wings"]
+    if adj then
+        cf=CFrame.new(0,adj.height,adj.depth)*cf*CFrame.Angles(math.rad(adj.pitch),math.rad(adj.yaw),0)
+    end
+    return torso,cf,"Bambietta: "..method.." (shared estimate)"
+end
 accessoryRig.ingest()
 function accessoryRig.animated(r)
     if r.isWing then return settings.animateWings end
@@ -1143,7 +1271,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.4 Original Animation]",r.sourceName,track)
+        warn("[V6.5 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1161,7 +1289,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.4 Original Animation]",r.sourceName,err)
+        warn("[V6.5 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1171,13 +1299,20 @@ local function buildWings(source,ch,cat,generic)
     local originalRoot=generic and accessoryRig.root(source) or (findWingRoot(source) or getPart(source))
     if not torso or not originalRoot then return false end
     local observed=accessoryRig.mounts(source,ch,cat)
-    local preset=not generic and presetWings[source.Name] and wingPresets[source.Name] or nil
+    local preset=nil
     local ref,refModel,offset,offsetMode,calibration
     if generic then ref,refModel=accessoryRig.reference(ch,source.Name)
     else ref,refModel=wingRootOnCharacter(ch,source.Name) end
+    if not generic and source.Name=="Ulquiorra's Wings" then
+        local target,cf,method=accessoryRig.bambiettaMount(ch,torso)
+        if target and cf then
+            preset="Bambietta"
+            torso,offset,offsetMode=target,cf,method
+        end
+    end
     local chosen=not preset and accessoryRig.bestMount(observed,originalRoot)
-    if preset and presetOffsets[preset] then
-        offset=CFrame.new(table.unpack(presetOffsets[preset])); offsetMode=preset.." preset (approximate)"
+    if preset=="Bambietta" then
+        -- Fixed shared mount: do not follow the other model's live joints.
     elseif chosen then
         originalRoot=chosen
         local m=observed[chosen]
@@ -1246,7 +1381,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.4 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.5 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1319,7 +1454,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.4 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.5 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -1514,28 +1649,61 @@ function auraAttack.visibleRecord(group)
     local best,score
     for _,r in ipairs(group.records) do
         if r.visual.Parent and r.target.Parent and r.target.Transparency<.99 then
-            local size=r.target.Size
+            local size=r.visual.Size
             local length=math.max(size.X,size.Y,size.Z)
             if not best or length>score then best=r; score=length end
         end
     end
     return best
 end
+-- Keep native attack timing, but fit the trail to the rendered sword.
 function auraAttack.endpoints(group,visible)
     local native=group.native
-    if native and native.Parent and native.Attachment0 and native.Attachment1 then
+    local rendered=bladeFit.rendered(visible.target)
+    if rendered==visible.target and native and native.Parent and native.Attachment0 and native.Attachment1 then
         group.a0.Position=group.carrier.CFrame:PointToObjectSpace(native.Attachment0.WorldPosition)
         group.a1.Position=group.carrier.CFrame:PointToObjectSpace(native.Attachment1.WorldPosition)
-    else
-        -- Approximate tip/base only when the original hand trail cannot supply endpoints.
-        local p=visible.target
-        local size=p.Size
-        local axis
-        if size.X>=size.Y and size.X>=size.Z then axis=Vector3.new(size.X*.5,0,0)
-        elseif size.Y>=size.Z then axis=Vector3.new(0,size.Y*.5,0)
-        else axis=Vector3.new(0,0,size.Z*.5) end
-        group.a0.Position=group.carrier.CFrame:PointToObjectSpace(p.CFrame:PointToWorldSpace(-axis))
-        group.a1.Position=group.carrier.CFrame:PointToObjectSpace(p.CFrame:PointToWorldSpace(axis))
+        return
+    end
+    local p=rendered
+    local size=p.Size
+    local axis
+    if size.X>=size.Y and size.X>=size.Z then axis=Vector3.new(size.X*.5,0,0)
+    elseif size.Y>=size.Z then axis=Vector3.new(0,size.Y*.5,0)
+    else axis=Vector3.new(0,0,size.Z*.5) end
+    local a=p.CFrame:PointToWorldSpace(-axis)
+    local b=p.CFrame:PointToWorldSpace(axis)
+    local h=getPart(group.hand,"Handle")
+    if h and (b-h.Position).Magnitude<(a-h.Position).Magnitude then a,b=b,a end
+    group.a0.Position=group.carrier.CFrame:PointToObjectSpace(a)
+    group.a1.Position=group.carrier.CFrame:PointToObjectSpace(b)
+end
+function auraAttack.scaleSequence(sequence,scale)
+    local points={}
+    for _,point in ipairs(sequence.Keypoints) do
+        table.insert(points,NumberSequenceKeypoint.new(point.Time,math.max(0,point.Value*scale),math.max(0,point.Envelope*scale)))
+    end
+    return NumberSequence.new(points)
+end
+function auraAttack.fitCarrier(r)
+    local displayed=bladeFit.rendered(r.target)
+    if not displayed or not displayed.Parent then return end
+    r.visual.CFrame=displayed.CFrame
+    local size=displayed.Size
+    local base=r.target.Size
+    local ratio=Vector3.new(size.X/math.max(base.X,.01),size.Y/math.max(base.Y,.01),size.Z/math.max(base.Z,.01))
+    local scale=math.clamp(math.max(size.X,size.Y,size.Z)/math.max(base.X,base.Y,base.Z,.01),.1,8)
+    r.visual.Size=size
+    if r.lastAuraRatio and (ratio-r.lastAuraRatio).Magnitude<.001 and math.abs(scale-(r.lastParticleScale or 1))<.001 then return end
+    r.lastAuraRatio=ratio; r.lastParticleScale=scale
+    for _,binding in ipairs(r.auraBindings or {}) do
+        if binding.emitter.Parent then
+            binding.emitter.Size=auraAttack.scaleSequence(binding.size,scale)
+            if binding.attachment and binding.attachment.Parent then
+                local cf=binding.frame
+                binding.attachment.CFrame=CFrame.new(cf.Position*ratio)*cf.Rotation
+            end
+        end
     end
 end
 function auraAttack.burst(group,visible,now)
@@ -1598,24 +1766,28 @@ local function buildAura(source,rig)
                     v.CanQuery=false
                     v.CastShadow=false
                     v.Transparency=1
-                    local idle,attack={},{}
+                    local idle,attack,bindings={},{},{}
                     for _,e in ipairs(emitters) do
                         local clone=e:Clone()
                         if clone then
                             for _,child in ipairs(clone:GetChildren()) do child:Destroy() end
                             local onlyAttack=auraAttack.attackEmitter(e)
                             clone.Enabled=not onlyAttack and p.Transparency<.99
-                            if e.Parent:IsA("Attachment") then
+                            local binding={emitter=clone,size=e.Size}
+                            if e.Parent and e.Parent:IsA("Attachment") then
                                 local a=Instance.new("Attachment",v)
                                 a.CFrame=e.Parent.CFrame
                                 clone.Parent=a
+                                binding.attachment=a; binding.frame=e.Parent.CFrame
                             else clone.Parent=v end
+                            table.insert(bindings,binding)
                             table.insert(onlyAttack and attack or idle,clone)
                         end
                     end
                     addRecord("Auras",v,p,CFrame.new(),false,1)
                     local r=states.Auras.records[#states.Auras.records]
-                    r.idleEmitters=idle; r.attackEmitters=attack
+                    r.idleEmitters=idle; r.attackEmitters=attack; r.auraBindings=bindings
+                    auraAttack.fitCarrier(r)
                     table.insert(records,r)
                 end
             end
@@ -1850,7 +2022,7 @@ if savedPosition then
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=17; title.Active=true
-local sub=text(panel,"TextLabel","V6.4 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+local sub=text(panel,"TextLabel","V6.5 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
@@ -1920,7 +2092,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.4 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.5 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -1948,6 +2120,9 @@ local function diagnostic()
             end
         end
     end
+    for _,r in ipairs(states.Blades.records) do
+        print("  BLADE",r.side,r.target.Name,"GRIP",r.gripMethod,"SIZE",r.visual.Size,"OFFSET",r.offset)
+    end
     for _,r in ipairs(states.Accessories.records) do
         if r.wingRig then print("  ACCESSORY",r.sourceName,"ANCHOR",r.target.Name,"METHOD",r.offsetMode,"ANIMATION",r.mode,"CLIP_ID",r.originalAnimationId or "Not loaded","OFFSET",r.offset,"JOINTS",#r.restJoints,"MATCHED",#r.posePairs) end
     end
@@ -1957,6 +2132,43 @@ local function control(label,callback,color)
     local b=text(list,"TextButton",label,UDim2.new(),UDim2.new(1,-7,0,32),C.text,color or C.tile)
     b.LayoutOrder=#list:GetChildren(); b.TextWrapped=true; b.TextSize=12
     b.Activated:Connect(callback)
+end
+function bladeFit.rebuild(name)
+    if states.Blades.selected==name then apply("Blades",name) end
+    saveConfig(false)
+    refresh()
+end
+function bladeFit.controls()
+    local name=states.Blades.selected
+    if type(name)~="string" then return end
+    control((bladeFit.expanded and "Hide" or "Show").." blade adjustments | "..name,function()
+        bladeFit.expanded=not bladeFit.expanded
+        list.CanvasPosition=Vector2.zero; refresh()
+    end,C.accent)
+    if not bladeFit.expanded then return end
+    control("Adjusting: "..bladeFit.side.." | switch hand",function()
+        local modes={"Both","Left","Right"}
+        local i=table.find(modes,bladeFit.side) or 1
+        bladeFit.side=modes[i%#modes+1]; refresh()
+    end)
+    for _,field in ipairs({{"scale","Scale"},{"x","Position X"},{"y","Position Y"},{"z","Position Z"},{"pitch","Rotation X"},{"yaw","Rotation Y"},{"roll","Rotation Z"}}) do
+        local key,label=field[1],field[2]
+        local left=bladeFit.get(name,"Left")[key]
+        local right=bladeFit.get(name,"Right")[key]
+        local value=bladeFit.side=="Right" and right or left
+        local display=string.format("%.2f",value)
+        if bladeFit.side=="Both" and math.abs(left-right)>.001 then display=string.format("L %.2f / R %.2f",left,right) end
+        local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,34),C.tile)
+        round(row,6); row.LayoutOrder=#list:GetChildren()
+        local caption=text(row,"TextLabel",label.."  "..display,UDim2.fromOffset(6,0),UDim2.new(1,-82,1,0),C.text)
+        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=11; caption.TextWrapped=true
+        for i,sign in ipairs({-1,1}) do
+            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.bg)
+            b.TextSize=16
+            b.Activated:Connect(function() bladeFit.change(name,key,sign); bladeFit.rebuild(name) end)
+        end
+    end
+    control("Reset adjustments ("..bladeFit.side..")",function() bladeFit.reset(name); bladeFit.rebuild(name) end)
 end
 local function loadSelection(selected,anchor)
     accessoryAnchor=table.find(anchors,anchor) and anchor or "Auto"
@@ -2236,7 +2448,7 @@ refresh=function()
         end
         if wingName then
             local v=wingAdjustments[wingName] or {height=0,depth=0,yaw=0,pitch=0}
-            control("Anchor: "..wingName..(wingPresets[wingName] and (" / "..wingPresets[wingName].." preset") or " / Auto"),function() diagnostic() end)
+            control("Anchor: "..wingName..(wingName=="Ulquiorra's Wings" and " / Bambietta reference" or " / Auto"),function() diagnostic() end)
             local function setWing(key,value)
                 local current=wingAdjustments[wingName] or {height=0,depth=0,yaw=0,pitch=0}
                 current[key]=value; wingAdjustments[wingName]=current
@@ -2289,7 +2501,7 @@ refresh=function()
             control("Status: "..contribution.status,function() refresh() end)
             note("Files: AOTR_Contribution_Animations.json and AOTR_Contribution_Anchors.json. Review them before sharing. Disabling collection keeps your existing reports.",62)
             control("Copy public contribution page URL",function()
-                local url="https://github.com/marioprado301708-art/aotr-script-skin-changer/issues/new"
+                local url="https://github.com/KradyusVN/aotr-script-skin-changer/issues/new"
                 if type(setclipboard)=="function" then
                     local ok=pcall(setclipboard,url)
                     storageStatus=ok and "URL copied. Review reports before sharing." or "URL printed to console"
@@ -2320,6 +2532,7 @@ refresh=function()
         end
         updateStatus(); return
     end
+    if tab=="Blades" then bladeFit.controls() end
     local items=names(tab)
     catalogSignature=table.concat(items,"\n")
     local q=search.Text:lower()
@@ -2422,7 +2635,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.4 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.5 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -2465,6 +2678,7 @@ connect(RunService.PreRender,function(dt)
                 else r.visual.CFrame=r.target.CFrame*r.offset end
                 if r.follow then r.visual.Transparency=r.target.Transparency end
                 if cat=="Auras" then
+                    auraAttack.fitCarrier(r)
                     local visible=r.target.Transparency<.99
                     if r.visible~=visible then
                         r.visible=visible
@@ -2492,7 +2706,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.4 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.5 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -2545,7 +2759,7 @@ gui.Destroying:Connect(function()
     overlay:Destroy()
 end)
 
--- V6.4: optional local contributor. No HTTP, uploads, account identifiers,
+-- V6.5: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
