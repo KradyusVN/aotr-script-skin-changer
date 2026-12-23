@@ -1,12 +1,13 @@
--- AOT:R V6.3.1 | local cosmetic visualization only.
+-- AOT:R V6.4 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.3.1: passive blade auras plus local attack trails/bursts; other categories preserved.
+-- V6.4: passive blade auras plus local attack trails/bursts; other categories preserved.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls, damage changes, or original Trail edits.
--- V6.3.1: 44 observed animation IDs, named mount observations, position presets only for Ulquiorra.
+-- V6.4: 44 observed animation IDs, named mount observations, position presets only for Ulquiorra.
 -- Bambietta uses automatic mounting; legacy Bambietta presets are ignored.
+-- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
 -- Only authorized/available local models and normal animation loading; no server state edits.
 -- Reuses the V6.0 configuration schema and path intentionally.
 -- Preserves learned anchors and migrates legacy selection keys.
@@ -88,7 +89,8 @@ local states = {}
 for _,cat in ipairs(categories) do states[cat] = {records={}, hidden={}, selected=nil, message="Not selected"} end
 local accessoryAnchor = "Auto"
 local anchors = {"Auto", "Head", "UpperTorso", "LowerTorso", "LeftHand", "RightHand"}
-local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true}
+local settings={autoSave=true,autoHide=false,sortByValue=true,hideOnStart=false,animateWings=true,animateAccessories=true,replaceWings=true,liveWingRoot=true,autoCapture=true,previewBeforeEquip=false,extraValues=true,showValues=true,attackAuraEffects=true,attackAuraFallback=true,contributionScanner=false}
+local contribution={running=false,status="Local collection disabled"}
 local profiles={}
 local legacyConfigPath="AOTR_CosmeticLab_v5_"..tostring(player.UserId)..".json"
 local v54ConfigPath="AOTR_CosmeticLab_v5_4_"..tostring(player.UserId)..".json"
@@ -950,7 +952,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.3.1 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.4 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -979,7 +981,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.3.1] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.4] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1141,7 +1143,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.3.1 Original Animation]",r.sourceName,track)
+        warn("[V6.4 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1159,7 +1161,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.3.1 Original Animation]",r.sourceName,err)
+        warn("[V6.4 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1244,7 +1246,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.3.1 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.4 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1317,7 +1319,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.3.1 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.4 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -1848,7 +1850,7 @@ if savedPosition then
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=17; title.Active=true
-local sub=text(panel,"TextLabel","V6.3.1  |  LOCAL VISUALS  |  J: toggle",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+local sub=text(panel,"TextLabel","V6.4 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
@@ -1918,7 +1920,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.3.1 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.4 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -2194,7 +2196,7 @@ refresh=function()
     resetAll.Text=misc and "Reset cosmetics" or "Reset all"
     if misc then
         info.Text="Settings / "..settingsPage
-        local pages={"General","Catalog","Wings & Clothing","Accessories","Blade Auras","Loadouts","Diagnostics"}
+        local pages={"Contribute","General","Catalog","Wings & Clothing","Accessories","Blade Auras","Loadouts","Diagnostics"}
         if settingsPage~="Home" then
             control("< All sections",function() settingsPage="Home"; list.CanvasPosition=Vector2.zero; refresh() end,C.accent)
         else
@@ -2271,6 +2273,30 @@ refresh=function()
         end
         if settingsPage=="General" then
             control("Save settings now",function() saveConfig(true); refresh() end)
+        end
+        if settingsPage=="Contribute" then
+            local function note(value,height)
+                local label=text(list,"TextLabel",value,UDim2.new(),UDim2.new(1,-7,0,height),C.muted)
+                label.LayoutOrder=#list:GetChildren()
+                label.TextWrapped=true; label.TextSize=12
+            end
+            note("Optional: scan visible, recognized cosmetic models and active animation IDs. Local reports only; no names, account IDs, chat or server IDs. No automatic upload.",70)
+            control(settings.contributionScanner and "Disable local collection" or "Enable local collection (opt in)",function()
+                settings.contributionScanner=not settings.contributionScanner
+                if settings.contributionScanner then contribution.start() else contribution.status="Collection paused" end
+                saveConfig(true); refresh()
+            end,settings.contributionScanner and C.accent or C.tile)
+            control("Status: "..contribution.status,function() refresh() end)
+            note("Files: AOTR_Contribution_Animations.json and AOTR_Contribution_Anchors.json. Review them before sharing. Disabling collection keeps your existing reports.",62)
+            control("Copy public contribution page URL",function()
+                local url="https://github.com/marioprado301708-art/aotr-script-skin-changer/issues/new"
+                if type(setclipboard)=="function" then
+                    local ok=pcall(setclipboard,url)
+                    storageStatus=ok and "URL copied. Review reports before sharing." or "URL printed to console"
+                    if not ok then print(url) end
+                else print(url); storageStatus="URL printed to console" end
+                updateStatus()
+            end)
         end
         if settingsPage=="Diagnostics" then
             control("Refresh catalog / diagnostics",function() diagnostic(); storageStatus="Diagnostics printed to console"; refresh() end)
@@ -2396,7 +2422,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.3.1 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.4 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -2466,7 +2492,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.3.1 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.4 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -2518,7 +2544,417 @@ gui.Destroying:Connect(function()
     for _,cat in ipairs(categories) do reset(cat) end
     overlay:Destroy()
 end)
+
+-- V6.4: optional local contributor. No HTTP, uploads, account identifiers,
+-- server IDs, player names, chat, inventory or third-party credentials.
+-- Inspect public cosmetic metadata only; voluntary manual submission.
+function contribution.scan()
+    local ANIMATION_FILE = "AOTR_Contribution_Animations.json"
+    local ANCHOR_FILE = "AOTR_Contribution_Anchors.json"
+    local SAMPLE_DELAY = 2
+    local MAX_ROWS = 3000
+    local MAX_BYTES = 4000000
+    local read, write, exists = readfile, writefile, isfile
+    local canSave = type(read) == "function" and type(write) == "function" and type(exists) == "function"
+    if not canSave then return false, "Local file APIs unavailable" end
+    
+    local function finite(n)
+        return type(n) == "number" and n == n and math.abs(n) < math.huge
+    end
+    local function nonempty(s)
+        return type(s) == "string" and #s > 0 and #s <= 1024
+    end
+    local function vec(v) return {v.X, v.Y, v.Z} end
+    local function cfArray(cf) return {cf:GetComponents()} end
+    local function numbers(t, n)
+        if type(t) ~= "table" or #t ~= n then return false end
+        for i = 1, n do if not finite(t[i]) then return false end end
+        return true
+    end
+    local function frameClose(a,b)
+        local delta = a:ToObjectSpace(b)
+        local _,angle = delta:ToAxisAngle()
+        return delta.Position.Magnitude <= .06 and math.abs(angle) <= math.rad(3)
+    end
+    local function sameSize(a,b)
+        for i=1,3 do if math.abs(a[i]-b[i]) > .04 then return false end end
+        return true
+    end
+    local function normalizeAnimation(r)
+        if type(r) ~= "table" or not nonempty(r.accessory) or not nonempty(r.id) then return nil end
+        local id = r.id:match("^rbxassetid://(%d+)$") or r.id:match("^(%d+)$")
+        if not id then return nil end
+        if #id>24 or #r.accessory>200 then return nil end
+        return {accessory=r.accessory,id="rbxassetid://"..id,
+            speed=finite(r.speed) and r.speed or 1,
+            length=finite(r.length) and math.max(0,r.length) or 0,
+            looped=r.looped==true,priority=({Core=true,Idle=true,Movement=true,Action=true,Action2=true,Action3=true,Action4=true})[r.priority] and r.priority or "Unknown"}
+    end
+    local function validAnchor(r)
+        if type(r) ~= "table" then return false end
+        for _,k in ipairs({"accessory","category","rig","body","root","jointClass","jointName"}) do
+            if not nonempty(r[k]) then return false end
+        end
+        if not numbers(r.cf,12) or not numbers(r.size,3) or not numbers(r.rootSize,3) then return false end
+        for i=1,3 do if r.size[i]<=0 or r.rootSize[i]<=0 then return false end end
+        if r.c0 ~= nil and not numbers(r.c0,12) then return false end
+        if r.c1 ~= nil and not numbers(r.c1,12) then return false end
+        if r.bindCF ~= nil and not numbers(r.bindCF,12) then return false end
+        return true
+    end
+    local function newStore(file, kind)
+        return {file=file,kind=kind,rows={},changed={},added=0,updated=0,safe=canSave}
+    end
+    local animations = newStore(ANIMATION_FILE,"animation")
+    local anchors = newStore(ANCHOR_FILE,"anchor")
+    local function animationKey(r) return r.accessory:lower().."|"..r.id end
+    local function anchorKey(r)
+        return table.concat({r.category,r.accessory,r.rig,r.body,r.root,r.jointClass,r.jointName},"|")
+    end
+    local function mergeAnimation(s,r,report)
+        r = normalizeAnimation(r)
+        if not r then return end
+        for i,old in ipairs(s.rows) do
+            if animationKey(old)==animationKey(r) then
+                -- Do not replace a fully loaded observation with a zero-length sample.
+                if old.length==0 and r.length>0 then
+                    s.rows[i]=r
+                    if report then s.updated=s.updated+1; s.changed[#s.changed+1]=r end
+                end
+                return
+            end
+        end
+        if #s.rows>=MAX_ROWS then return end
+        s.rows[#s.rows+1]=r
+        if report then s.added=s.added+1; s.changed[#s.changed+1]=r end
+    end
+    local function mergeAnchor(s,r,report)
+        if not validAnchor(r) then return end
+        for _,old in ipairs(s.rows) do
+            if anchorKey(old)==anchorKey(r) and sameSize(old.size,r.size) and sameSize(old.rootSize,r.rootSize)
+                and frameClose(CFrame.new(table.unpack(old.cf)),CFrame.new(table.unpack(r.cf))) then return end
+        end
+        -- Preserve different body sizes and materially distinct mount variants.
+        if #s.rows>=MAX_ROWS then return end
+        s.rows[#s.rows+1]=r
+        if report then s.added=s.added+1; s.changed[#s.changed+1]=r end
+    end
+    local function merge(s,r,report)
+        if s.kind=="animation" then mergeAnimation(s,r,report) else mergeAnchor(s,r,report) end
+    end
+    local function readExisting(s)
+        if not exists(s.file) then return nil end
+        local raw=read(s.file)
+        if type(raw)~="string" or #raw>MAX_BYTES or not raw:match("^%s*%[") then error("Expected a bounded JSON array") end
+        local rows=HttpService:JSONDecode(raw)
+        if type(rows)~="table" or #rows>MAX_ROWS then error("Invalid JSON database") end
+        for k,r in pairs(rows) do
+            if type(k)~="number" or k<1 or k%1~=0 or k>#rows then error("Invalid array index") end
+            if s.kind=="animation" then
+                if not normalizeAnimation(r) then error("Invalid animation record") end
+            elseif not validAnchor(r) then error("Invalid anchor record") end
+        end
+        for _,r in ipairs(rows) do merge(s,r,false) end
+        return raw
+    end
+    local function load(s)
+        if s.safe then
+            local ok,err=pcall(readExisting,s)
+            if not ok then
+                s.safe=false
+                warn("[Contribute] Existing report will not be overwritten:",s.file)
+            end
+        end
+        print("[Loaded]",s.file,#s.rows)
+    end
+    local function save(s)
+        if #s.changed==0 then
+            return s.safe
+        end
+        if s.safe then
+            local ok,err=pcall(function()
+                -- Re-read immediately before saving to preserve earlier discoveries.
+                local original=readExisting(s)
+                table.sort(s.rows,function(a,b)
+                    local x=s.kind=="animation" and animationKey(a) or anchorKey(a)
+                    local y=s.kind=="animation" and animationKey(b) or anchorKey(b)
+                    return x<y
+                end)
+                local payload=HttpService:JSONEncode(s.rows)
+                if #payload>MAX_BYTES then error("Report size limit") end
+                if closed or not settings.contributionScanner then error("Collection disabled") end
+                -- Back up the prior contents before replacing a valid file.
+                if original then
+                    write(s.file..".bak",original)
+                    if read(s.file..".bak")~=original then error("Backup verification failed") end
+                end
+                write(s.file,payload)
+                if read(s.file)~=payload then error("Write verification failed") end
+            end)
+            if ok then
+                print("[Contribute] Saved",s.file,#s.rows,"entries")
+                return true
+            end
+            warn("[Contribute] Save failed",s.file)
+        end
+        return false
+    end
+    
+    local bodyNames={Head=true,Torso=true,UpperTorso=true,LowerTorso=true,
+        LeftHand=true,RightHand=true,LeftFoot=true,RightFoot=true,
+        LeftUpperArm=true,LeftLowerArm=true,RightUpperArm=true,RightLowerArm=true,
+        LeftUpperLeg=true,LeftLowerLeg=true,RightUpperLeg=true,RightLowerLeg=true,
+        ["Left Arm"]=true,["Right Arm"]=true,["Left Leg"]=true,["Right Leg"]=true,
+        HumanoidRootPart=true}
+    local function isModel(o)
+        return o:IsA("Model") or o:IsA("Folder") or o:IsA("Accessory") or o:IsA("BasePart")
+    end
+    local function previewName(name)
+        local lower=name:lower()
+        return lower:find("preview",1,true) or lower:find("cosmeticlab",1,true)
+            or lower:find("cosmeticchanger",1,true) or lower:find("localblade",1,true)
+    end
+    local function inside(o,m) return o and (o==m or o:IsDescendantOf(m)) end
+    local function pathWithin(o,root)
+        local segments={}
+        while o and o~=root do
+            table.insert(segments,1,o.ClassName..":"..o.Name)
+            o=o.Parent
+        end
+        if o~=root then return nil end
+        return table.concat(segments,"/")
+    end
+    local function rootKey(part,model)
+        return part.ClassName..":"..part.Name.."|"..(pathWithin(part,model) or "")
+    end
+    local function rootPart(model)
+        if model:IsA("BasePart") then return model end
+        for _,name in ipairs({"RootPart","Root","Handle"}) do
+            local p=model:FindFirstChild(name,true)
+            if p and p:IsA("BasePart") then return p end
+        end
+        if model:IsA("Model") and model.PrimaryPart then return model.PrimaryPart end
+        return nil
+    end
+    local catalog={}
+    local canonicalParts={}
+    local function safeName(name)
+        return type(name)=="string" and #name>0 and #name<=200 and not name:match("^%d+$") and not name:lower():find("custom",1,true) and not previewName(name)
+    end
+    local assets=RS:FindFirstChild("Assets")
+    local function catalogFolder(parent,name,category)
+        local folder=parent and parent:FindFirstChild(name)
+        if not folder then return end
+        for _,o in ipairs(folder:GetChildren()) do
+            if isModel(o) and safeName(o.Name) then
+                local entry=catalog[o.Name] or {}
+                entry[category]=true
+                catalog[o.Name]=entry
+                local keys=canonicalParts[o.Name] or {}
+                if o:IsA("BasePart") then keys[rootKey(o,o)]=true end
+                for _,p in ipairs(o:GetDescendants()) do
+                    if p:IsA("BasePart") then keys[rootKey(p,o)]=true end
+                end
+                canonicalParts[o.Name]=keys
+            end
+        end
+    end
+    for _,parent in ipairs({assets,assets and assets:FindFirstChild("Customisation")}) do
+        catalogFolder(parent,"Accessories","Accessories")
+        catalogFolder(parent,"Accessory","Accessories")
+        catalogFolder(parent,"Cloak","Cloaks")
+        catalogFolder(parent,"Outfits","Outfits")
+        catalogFolder(parent,"Shirt","Shirts")
+        catalogFolder(parent,"Pants","Pants")
+    end
+    local function categoryFor(o)
+        local known=catalog[o.Name]
+        if known then
+            local count,last=0,nil
+            for cat in pairs(known) do count=count+1; last=cat end
+            if count==1 then return last end
+            return "Ambiguous"
+        end
+        return "Unclassified"
+    end
+    local function cosmeticAncestor(o,ch,allowUnknown)
+        local known,fallback=nil,nil
+        while o and o~=ch do
+            if previewName(o.Name) then return nil end
+            if isModel(o) and not bodyNames[o.Name] and not o.Name:match("^Rig_") then
+                if not known and catalog[o.Name] then known=o end
+                if not fallback and (o:IsA("Accessory") or (allowUnknown and o:IsA("Model"))) then fallback=o end
+            end
+            o=o.Parent
+        end
+        if o~=ch then return nil end
+        -- No unnamed, user-customized, or unknown models in contribution reports.
+        return known
+    end
+    local function scanAnimations(ch,desc)
+        for _,obj in ipairs(desc) do
+            if obj:IsA("Animator") and obj.Parent and obj.Parent:IsA("AnimationController") then
+                local model=cosmeticAncestor(obj.Parent.Parent,ch,true)
+                if model then
+                    local ok,tracks=pcall(function() return obj:GetPlayingAnimationTracks() end)
+                    if ok then
+                        for _,track in ipairs(tracks) do
+                            local success,row=pcall(function()
+                                if not track.Animation or not track.IsPlaying then return nil end
+                                return {accessory=model.Name,id=track.Animation.AnimationId,
+                                    speed=track.Speed,length=track.Length,looped=track.Looped,priority=track.Priority.Name}
+                            end)
+                            if success and row then merge(animations,row,true) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local function isBody(p,ch)
+        return p and p:IsA("BasePart") and p.Parent==ch and bodyNames[p.Name]==true
+    end
+    local function jointEnds(j)
+        if j:IsA("JointInstance") or j:IsA("WeldConstraint") then
+            return j.Part0,j.Part1
+        end
+        if j:IsA("RigidConstraint") then
+            local a,b=j.Attachment0,j.Attachment1
+            if a and b then return a.Parent,b.Parent end
+        end
+    end
+    local function anchorObservation(j,ch)
+        local a,b=jointEnds(j)
+        if not a or not b or not a:IsA("BasePart") or not b:IsA("BasePart") then return end
+        local abody,bbody=isBody(a,ch),isBody(b,ch)
+        if abody==bbody or not inside(a,ch) or not inside(b,ch) then return end
+        local activeOk,active=pcall(function() return j.Active end)
+        local enabledOk,enabled=pcall(function() return j.Enabled end)
+        if (activeOk and active==false) or (enabledOk and enabled==false) then return end
+        local body,inner=abody and a or b,abody and b or a
+        local model=cosmeticAncestor(inner,ch,false)
+        if not model then
+            -- An equipped animated model can be absent from the template catalog.
+            local fallback=cosmeticAncestor(inner,ch,true)
+            if fallback and fallback:FindFirstChildWhichIsA("AnimationController",true) then model=fallback end
+        end
+        if not model or inside(body,model) then return end
+        local key=rootKey(inner,model)
+        if not (canonicalParts[model.Name] and canonicalParts[model.Name][key]) then return end
+        local relative=body.CFrame:ToObjectSpace(inner.CFrame)
+        if relative.Position.Magnitude>50 then return end
+        local row={accessory=model.Name,category=categoryFor(model),
+            rig=ch:FindFirstChild("UpperTorso") and "R15" or "R6",
+            body=body.Name,root=rootKey(inner,model),attachedPart=inner.Name,
+            cf=cfArray(relative),size=vec(body.Size),rootSize=vec(inner.Size),
+            jointClass=j.ClassName,jointName=j.ClassName,bodyIsPart0=abody,
+            evidence="Active joint; stable body-relative transform"}
+        if j:IsA("JointInstance") then
+            row.c0=cfArray(j.C0); row.c1=cfArray(j.C1)
+            row.bindCF=cfArray(abody and j.C0*j.C1:Inverse() or j.C1*j.C0:Inverse())
+        elseif j:IsA("RigidConstraint") then
+            local p,q=j.Attachment0.CFrame,j.Attachment1.CFrame
+            row.c0=cfArray(p); row.c1=cfArray(q)
+            row.bindCF=cfArray(abody and p*q:Inverse() or q*p:Inverse())
+        end
+        local root=rootPart(model)
+        if root and (not inside(root,model) or not canonicalParts[model.Name][rootKey(root,model)]) then root=nil end
+        if root then
+            row.modelRoot=rootKey(root,model)
+            row.modelRootSize=vec(root.Size)
+        end
+        if row.bindCF then
+            local bind=CFrame.new(table.unpack(row.bindCF))
+            -- Use stable joint rest transforms instead of animated world positions.
+            if j:IsA("Motor6D") or frameClose(relative,bind) then
+                relative=bind
+                row.cf=cfArray(bind)
+                row.evidence="Observed joint rest transform"
+            else
+                -- A stale or inconsistent rigid joint is not trustworthy.
+                return
+            end
+        end
+        if not validAnchor(row) then return end
+        return {row=row,cf=relative,body=body,inner=inner,model=model,
+            modelRoot=root,rootCF=root and body.CFrame:ToObjectSpace(root.CFrame) or nil}
+    end
+    local skipped=0
+    local function sample(previous)
+        local current={}
+        for _,plr in ipairs(Players:GetPlayers()) do
+            if closed or not settings.contributionScanner then break end
+            local ch=plr.Character
+            if ch and ch.Parent then
+                local ok=pcall(function()
+                    local desc=ch:GetDescendants()
+                    scanAnimations(ch,desc)
+                    for _,obj in ipairs(desc) do
+                        if obj:IsA("JointInstance") or obj:IsA("WeldConstraint") or obj:IsA("RigidConstraint") then
+                            local good,obs=pcall(anchorObservation,obj,ch)
+                            if good and obs then
+                                current[obj]=obs
+                                if previous then
+                                    local old=previous[obj]
+                                    if old and old.model==obs.model and old.body==obs.body and old.inner==obs.inner
+                                        and sameSize(old.row.size,obs.row.size) and sameSize(old.row.rootSize,obs.row.rootSize)
+                                        and frameClose(old.cf,obs.cf) then
+                                        if old.modelRoot==obs.modelRoot and old.rootCF and obs.rootCF and frameClose(old.rootCF,obs.rootCF) then
+                                            obs.row.modelRootCF=cfArray(obs.rootCF)
+                                        end
+                                        merge(anchors,obs.row,true)
+                                    else
+                                        skipped=skipped+1
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end)
+                if not ok then skipped=skipped+1 end
+            end
+        end
+        return current
+    end
+    
+    
+    -- Save to the two dedicated report files, never to personal settings or legacy databases.
+    load(animations); load(anchors)
+    if not animations.safe or not anchors.safe then return false,"Invalid report file; preserved" end
+    if closed or not settings.contributionScanner then return false,"Collection paused" end
+    local first=sample(nil)
+    task.wait(SAMPLE_DELAY)
+    if closed or not settings.contributionScanner then return false,"Collection paused" end
+    sample(first)
+    if closed or not settings.contributionScanner then return false,"Collection paused" end
+    local aOK=save(animations)
+    local bOK=save(anchors)
+    return aOK and bOK, string.format("%d animations / %d mount records%s",#animations.rows,#anchors.rows,(aOK and bOK) and " saved" or " - save failed")
+    
+end
+function contribution.start()
+    if closed or not settings.contributionScanner or contribution.running then return end
+    contribution.running=true
+    task.spawn(function()
+        while not closed and settings.contributionScanner do
+            contribution.status="Scanning visible cosmetic metadata..."
+            local success,saved,message=pcall(contribution.scan)
+            contribution.status=success and message or "Scan failed (no details collected)"
+            if closed or not settings.contributionScanner then break end
+            print("[Contribute]",contribution.status)
+            -- One scan at a time, with an interruptible interval.
+            for _=1,30 do
+                if closed or not settings.contributionScanner then break end
+                task.wait(1)
+            end
+        end
+        contribution.running=false
+        if not settings.contributionScanner then contribution.status="Local collection disabled" end
+    end)
+end
+
 if player.Character and settings.autoCapture then pcall(accessoryRig.capture,player.Character) end
 loadSelection(initialSelection,accessoryAnchor)
 refresh()
 setVisible(not settings.hideOnStart)
+if settings.contributionScanner then contribution.start() else print("[Contribute] Optional local reports: Settings > Contribute. Nothing is uploaded.") end
