@@ -1,13 +1,14 @@
--- AOT:R V6.6 | local cosmetic visualization only.
+-- AOT:R V6.7 | local cosmetic visualization only.
 -- Value snapshot: https://aotrevolution.com/values (visible indexed entries, checked 2026-12-22).
 -- No live scraping. Partial Hub snapshot + optional labeled community estimates; unknown/O/C stay unpriced.
 -- No remotes, inventory changes, combat changes or external loaders.
--- V6.6: passive blade auras plus local attack trails/bursts; other categories preserved.
+-- V6.7: passive blade auras plus local attack trails/bursts; other categories preserved.
 -- Native hand Trail drives attack VFX when available; optional animation/input fallback is approximate.
 -- No attack inputs sent, remote calls or damage changes. Native cosmetic transparency is temporarily suppressed locally.
--- V6.6: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
+-- V6.7: 44 observed animation IDs, named mount observations; Ulquiorra uses Bambietta mount.
 -- Bambietta uses automatic mounting. Legacy Angel/Susanoo position presets are ignored.
--- V6.6: blade and aura adjustments; Ultra Instinct uses a character-volume carrier; reversible local stock aura suppression.
+-- V6.7: saved visual adjustments across every cosmetic category; Toji pants preserve feet.
+-- Existing blade/aura controls, body aura, stock VFX suppression and contributor settings are retained.
 -- Contributor scanning is OFF until explicitly enabled; nothing is uploaded.
 -- Only authorized/available local models and normal animation loading; no server state edits.
 -- Reuses the V6.0 configuration schema and path intentionally.
@@ -191,6 +192,61 @@ function auraFit.reset(name)
     else row[auraFit.side]=nil end
     if next(row)==nil then auraFit.adjustments[name]=nil end
 end
+-- Category + catalog name avoids mixing variants or separately equipped accessories.
+local cosmeticFit={adjustments={},expanded={},focus={},supported={
+    Outfits=true,Shirts=true,Pants=true,Accessories=true,ODM=true,Canisters=true,Cloaks=true
+}}
+cosmeticFit.bounds={
+    scale={.25,4,1,.1},x={-5,5,0,.1},y={-5,5,0,.1},z={-5,5,0,.1},
+    pitch={-180,180,0,15},yaw={-180,180,0,15},roll={-180,180,0,15}
+}
+function cosmeticFit.sanitize(v)
+    local out={}
+    for key,b in pairs(cosmeticFit.bounds) do
+        local n=type(v)=="table" and v[key] or nil
+        if type(n)~="number" or n~=n or math.abs(n)==math.huge then n=b[3] end
+        out[key]=math.clamp(n,b[1],b[2])
+    end
+    return out
+end
+function cosmeticFit.get(cat,name)
+    local row=cosmeticFit.adjustments[cat]
+    return cosmeticFit.sanitize(row and row[name])
+end
+function cosmeticFit.change(cat,name,key,sign)
+    local b=cosmeticFit.bounds[key]
+    if not cosmeticFit.supported[cat] or type(name)~="string" or not b then return end
+    local row=cosmeticFit.adjustments[cat] or {}
+    local v=cosmeticFit.get(cat,name)
+    v[key]=math.clamp(math.round((v[key]+sign*b[4])*100)/100,b[1],b[2])
+    row[name]=v
+    cosmeticFit.adjustments[cat]=row
+end
+function cosmeticFit.reset(cat,name)
+    local row=cosmeticFit.adjustments[cat]
+    if row then row[name]=nil; if next(row)==nil then cosmeticFit.adjustments[cat]=nil end end
+end
+function cosmeticFit.transform(cf,adj)
+    return CFrame.new(adj.x,adj.y,adj.z)
+        *CFrame.Angles(math.rad(adj.pitch),math.rad(adj.yaw),math.rad(adj.roll))
+        *CFrame.new(cf.Position*adj.scale)*cf.Rotation
+end
+function cosmeticFit.neutral(adj)
+    return adj.scale==1 and adj.x==0 and adj.y==0 and adj.z==0
+        and adj.pitch==0 and adj.yaw==0 and adj.roll==0
+end
+function cosmeticFit.keepFeet(source,cat)
+    return (cat=="Pants" or cat=="Outfits") and source.Name:lower():find("toji",1,true)~=nil
+end
+-- Match named feet/shoes even when they are nested under a lower-leg group.
+function cosmeticFit.footSide(obj,root)
+    while obj and obj~=root do
+        local n=obj.Name:lower():gsub("[^%a]","")
+        if n:match("^leftfoot") or n:match("^leftshoe") or n:match("^leftboot") or n:match("^lfoot") then return "LeftFoot" end
+        if n:match("^rightfoot") or n:match("^rightshoe") or n:match("^rightboot") or n:match("^rfoot") then return "RightFoot" end
+        obj=obj.Parent
+    end
+end
 local function validAnchor(v)
     if type(v)~="table" or type(v.body)~="string" or #v.body>60 or type(v.root)~="string" or #v.root>300 then return false end
     if type(v.cf)~="table" or #v.cf~=12 or type(v.size)~="table" or #v.size~=3 then return false end
@@ -288,6 +344,19 @@ if canPersist then
                     end
                 end
             end
+            if type(data.cosmeticAdjustments)=="table" then
+                for cat,row in pairs(data.cosmeticAdjustments) do
+                    if cosmeticFit.supported[cat] and type(row)=="table" then
+                        local out={}
+                        for name,v in pairs(row) do
+                            if type(name)=="string" and #name<=200 and type(v)=="table" then
+                                out[name]=cosmeticFit.sanitize(v)
+                            end
+                        end
+                        cosmeticFit.adjustments[cat]=out
+                    end
+                end
+            end
             if type(data.wingPresets)=="table" then
                 for name,mode in pairs(data.wingPresets) do
                     if presetWings[name] and presetOffsets[mode] then wingPresets[name]=mode end
@@ -317,7 +386,7 @@ local function saveConfig(force)
     if not force and not settings.autoSave then return end
     if not canPersist then storageStatus="Session only: storage unavailable"; return end
     local ok,err=pcall(function()
-        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments}))
+        writefile(configPath,HttpService:JSONEncode({version=6.0,anchorMemory=anchorMemory,settings=settings,selected=snapshot(),profiles=profiles,anchor=accessoryAnchor,position=savedPosition,clothingScale=clothingScale,wingAdjustments=wingAdjustments,wingPresets=wingPresets,bladeAdjustments=bladeFit.adjustments,auraAdjustments=auraFit.adjustments,cosmeticAdjustments=cosmeticFit.adjustments}))
     end)
     storageStatus=ok and "Settings saved" or ("Save error: "..tostring(err))
 end
@@ -353,6 +422,7 @@ local function clear(cat)
     s.missing=nil
     s.attackHands=nil
     s.visualByTarget=nil
+    s.buildItem=nil
 end
 local function reset(cat)
     clear(cat)
@@ -511,10 +581,12 @@ local function bodyAllowed(cat,name)
 end
 local function bodyGroups(source,ch,cat)
     local count,seen,covered=0,{},{}
+    local keepFeet=cosmeticFit.keepFeet(source,cat)
     local groups=source:GetDescendants()
     table.insert(groups,1,source)
     for _,g in ipairs(groups) do
-        if (g:IsA("Model") or g:IsA("Folder")) and bodyNames[g.Name] and bodyAllowed(cat,g.Name) then
+        if (g:IsA("Model") or g:IsA("Folder")) and bodyNames[g.Name] and bodyAllowed(cat,g.Name)
+            and not (keepFeet and cosmeticFit.footSide(g,source)) then
             local a=g:FindFirstChild(g.Name)
             if not a or not a:IsA("BasePart") then a=getPart(g,g.Name) end
             if not a and g:IsA("Model") then a=g.PrimaryPart end
@@ -526,7 +598,8 @@ local function bodyGroups(source,ch,cat)
                 end
                 for _,p in ipairs(parts(g)) do
                     local isVisualAnchor=clothingCats[cat] and p==a and (p:FindFirstChildOfClass("SurfaceAppearance") or p:FindFirstChildOfClass("Decal") or (p:IsA("MeshPart") and p.TextureID~=""))
-                    if (p~=a or isVisualAnchor) and p.Transparency<1 and not seen[p] then
+                    if (p~=a or isVisualAnchor) and p.Transparency<1 and not seen[p]
+                        and not (keepFeet and cosmeticFit.footSide(p,source)) then
                         local cf=a.CFrame:ToObjectSpace(p.CFrame)
                         local offset=CFrame.new(cf.Position*ratio)*cf.Rotation
                         if copyVisual(cat,p,t,offset,false,false) then
@@ -548,7 +621,47 @@ end
 local function normalized(name)
     return (name:lower():gsub("'s attire$",""):gsub("_shirt$",""):gsub("_pants$",""):gsub(" shirt$",""):gsub(" pants$",""))
 end
-local function hideOutfit(ch,covered,cat)
+-- Toji's pants do not need to replace the existing foot geometry.
+-- If the original foot is already transparent and no outfit foot is visible,
+-- clone only a real available body foot mesh; never expose helper hitboxes.
+function cosmeticFit.ensureFeet(ch,cat,known)
+    for _,name in ipairs({"LeftFoot","RightFoot"}) do
+        local foot=ch:FindFirstChild(name)
+        if foot and foot:IsA("BasePart") then
+            local function visible(p)
+                return p:IsA("BasePart") and p.Transparency<.99 and p.LocalTransparencyModifier<.99
+                    and math.min(p.Size.X,p.Size.Y,p.Size.Z)>.03
+            end
+            local found=visible(foot)
+            if not found then
+                for _,m in ipairs(ch:GetChildren()) do
+                    if (m:IsA("Model") or m:IsA("Accessory")) and known[normalized(m.Name)] then
+                        for _,p in ipairs(parts(m)) do
+                            if cosmeticFit.footSide(p,m)==name and visible(p) then found=true; break end
+                        end
+                    end
+                    if found then break end
+                end
+            end
+            local mesh=foot:FindFirstChildOfClass("SpecialMesh")
+            local actualMesh=(foot:IsA("MeshPart") and foot.MeshId~="") or (mesh and mesh.MeshType==Enum.MeshType.FileMesh and mesh.MeshId~="")
+            if not found and actualMesh then
+                local v=cleanClone(foot)
+                if v then
+                    v.Name="Preview_Preserved_"..name
+                    v.Transparency=0; v.LocalTransparencyModifier=0
+                    addRecord(cat,v,foot,CFrame.new(),false,0)
+                    local r=states[cat].records[#states[cat].records]
+                    r.keepUnadjusted=true
+                    r.preservedFoot=true
+                end
+            elseif not found then
+                warn("[V6.7 Toji] No visible foot mesh available for",name)
+            end
+        end
+    end
+end
+local function hideOutfit(ch,covered,cat,keepFeet)
     local known={}
     for clothingCat in pairs(clothingCats) do
         for _,entry in pairs(catalog(clothingCat)) do known[normalized(entry.object.Name)]=true end
@@ -557,11 +670,14 @@ local function hideOutfit(ch,covered,cat)
         if m:IsA("Model") and known[normalized(m.Name)] then
             for _,g in ipairs(m:GetChildren()) do
                 if covered[g.Name] and (g:IsA("Model") or g:IsA("Folder") or g:IsA("BasePart")) then
-                    for _,p in ipairs(parts(g)) do hide(cat,p) end
+                    for _,p in ipairs(parts(g)) do
+                        if not (keepFeet and cosmeticFit.footSide(p,m)) then hide(cat,p) end
+                    end
                 end
             end
         end
     end
+    if keepFeet then cosmeticFit.ensureFeet(ch,cat,known) end
 end
 local function isWings(name)
     name=name:lower()
@@ -683,7 +799,10 @@ local function wingWorld(torso,r)
     end
     local v=(r.preset or not r.captured) and wingAdjustments[r.sourceName]
     if v then
-        return torso.CFrame*CFrame.new(0,v.height,v.depth)*offset*CFrame.Angles(math.rad(v.pitch),math.rad(v.yaw),0)
+        offset=CFrame.new(0,v.height,v.depth)*offset*CFrame.Angles(math.rad(v.pitch),math.rad(v.yaw),0)
+    end
+    if r.cosmeticAdjustment and not cosmeticFit.neutral(r.cosmeticAdjustment) then
+        offset=cosmeticFit.transform(offset,r.cosmeticAdjustment)
     end
     return torso.CFrame*offset
 end
@@ -1108,7 +1227,7 @@ function accessoryRig.capture(ch)
                                 if validAnchor(value) and (not old or old.body~=value.body or old.root~=value.root or (Vector3.new(table.unpack(old.size))-target.Size).Magnitude>.08 or not accessoryRig.sameFrame(CFrame.new(table.unpack(old.cf)),cf)) then
                                     anchorMemory[key]=value
                                     changed=true
-                                    print("[V6.6 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
+                                    print("[V6.7 AutoCapture]",source.Name,target.Name,"Observed transform recorded")
                                 end
                                 -- Freeze the learned mount for this equipped instance.
                                 -- A new instance on respawn gets a fresh measurement.
@@ -1137,7 +1256,7 @@ function accessoryRig.readRows(path)
     local ok,raw=pcall(readfile,path)
     if not ok or type(raw)~="string" then return {} end
     local decoded,rows=pcall(function() return HttpService:JSONDecode(raw) end)
-    if not decoded or type(rows)~="table" then warn("[V6.6] Invalid database",path); return {} end
+    if not decoded or type(rows)~="table" then warn("[V6.7] Invalid database",path); return {} end
     return rows
 end
 function accessoryRig.validNumbers(a,n,limit)
@@ -1323,7 +1442,7 @@ function accessoryRig.startOriginal(r)
     local ok,track=pcall(function() return r.animator:LoadAnimation(candidate) end)
     if not ok or not track then
         r.mode="Static: original clip unavailable"
-        warn("[V6.6 Original Animation]",r.sourceName,track)
+        warn("[V6.7 Original Animation]",r.sourceName,track)
         return
     end
     local played,err=pcall(function()
@@ -1341,7 +1460,7 @@ function accessoryRig.startOriginal(r)
     if not played then
         pcall(function() track:Destroy() end)
         r.mode="Static: original clip could not play"
-        warn("[V6.6 Original Animation]",r.sourceName,err)
+        warn("[V6.7 Original Animation]",r.sourceName,err)
         return
     end
     r.track=track; r.trackStarted=os.clock(); r.mode="Original clip: loading"
@@ -1433,7 +1552,7 @@ local function buildWings(source,ch,cat,generic)
                     local extra={root=copy,target=m.target,offset=m.offset}
                     table.insert(extras,extra); extraByRoot[copy]=extra; visit(copy,copy)
                 elseif copy and seen[copy] and component[copy]==root and m.target~=torso then
-                    warn("[V6.6 Mount] Connected component has another body attachment",source.Name,p.Name)
+                    warn("[V6.7 Mount] Connected component has another body attachment",source.Name,p.Name)
                 end
             end
         end
@@ -1446,11 +1565,26 @@ local function buildWings(source,ch,cat,generic)
             visit(p,root)
         end
     end
-    local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras}
+    -- Scale the whole stripped preview model before animation playback.
+    -- Internal Motor6Ds, attachments and bones remain part of the same rig.
+    local fitName=states[cat].buildItem or source.Name
+    local adjustment=cosmeticFit.get(cat,fitName)
+    model.PrimaryPart=root
+    local scaleFailed=false
+    if adjustment.scale~=1 then
+        local ok=pcall(function() model:ScaleTo(model:GetScale()*adjustment.scale) end)
+        if ok then relative=wingRestFrames(model,root)
+        else
+            adjustment.scale=1
+            scaleFailed=true
+            warn("[V6.7 Visual fit] Model scale unavailable:",source.Name)
+        end
+    end
+    local r={visual=model,target=torso,offset=offset,reference=ref,wingRig=true,isWing=not generic,isTail=generic and accessoryRig.isTail(source.Name),root=root,restJoints={},posePairs={},mode="Static",referenceModel=refModel,sourceName=source.Name,offsetMode=offsetMode,captured=calibration,preset=preset,sourceRoot=originalRoot,sourceTemplate=source,extraMounts=extras,cosmeticAdjustment=adjustment,fitName=fitName,scaleFailed=scaleFailed}
     local world=wingWorld(torso,r)
     for _,p in ipairs(allParts) do
         local extra=extraByRoot[component[p]]
-        if extra then p.CFrame=extra.target.CFrame*extra.offset*relative[extra.root]:Inverse()*relative[p]
+        if extra then p.CFrame=extra.target.CFrame*cosmeticFit.transform(extra.offset,adjustment)*relative[extra.root]:Inverse()*relative[p]
         else p.CFrame=world*relative[p] end
     end
     if not root:IsA("MeshPart") and (root.Name=="RootPart" or root.Name=="Root") then root.Transparency=1 end
@@ -1506,7 +1640,7 @@ local function buildWings(source,ch,cat,generic)
             end
         end
     end
-    print("[V6.6 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
+    print("[V6.7 Accessories]",source.Name,torso.Name,offsetMode,r.mode,"joints",#r.restJoints,"matched",#r.posePairs)
     return true
 end
 local function buildAccessory(source,ch,cat)
@@ -1605,7 +1739,10 @@ local function buildGear(source,rig,cat)
             if template then
                 local offset=CFrame.new()
                 if ta and sa then offset=p.CFrame:ToObjectSpace(ta.CFrame * sa.CFrame:ToObjectSpace(template.CFrame)) end
-                copyVisual(cat,template,p,offset,true,true)
+                if copyVisual(cat,template,p,offset,true,true) then
+                    local r=states[cat].records[#states[cat].records]
+                    r.fitPivot=ta or p
+                end
             end
         end
     end
@@ -2002,6 +2139,45 @@ local function buildAura(source,rig)
         end
     end
 end
+-- Finalize rigid pieces after the original clothing-fit calculation. Each rebuild
+-- starts from fresh clones, so adjustments never compound.
+function cosmeticFit.rigidWorld(r)
+    local pivot=r.fitPivot
+    if pivot and pivot.Parent and r.fitBaseOffset and r.cosmeticAdjustment then
+        local base=pivot.CFrame:ToObjectSpace(r.target.CFrame*r.fitBaseOffset)
+        return pivot.CFrame*cosmeticFit.transform(base,r.cosmeticAdjustment)
+    end
+    return r.target.CFrame*r.offset
+end
+function cosmeticFit.finish(cat,name,first)
+    if not cosmeticFit.supported[cat] then return end
+    local adj=cosmeticFit.get(cat,name)
+    local s=states[cat]
+    for i=first,#s.records do
+        local r=s.records[i]
+        r.fitName=name
+        if not r.wingRig and not r.keepUnadjusted and not cosmeticFit.neutral(adj) then
+            r.cosmeticAdjustment=adj
+            if adj.scale~=1 then
+                r.visual.Size=r.visual.Size*adj.scale
+                local mesh=r.visual:FindFirstChildOfClass("SpecialMesh")
+                if mesh and mesh.MeshType==Enum.MeshType.FileMesh then
+                    mesh.Scale=mesh.Scale*adj.scale
+                    mesh.Offset=mesh.Offset*adj.scale
+                end
+                for _,obj in ipairs(r.visual:GetDescendants()) do
+                    if obj:IsA("ParticleEmitter") then obj.Size=auraAttack.scaleSequence(obj.Size,adj.scale) end
+                end
+            end
+            if r.fitPivot and r.fitPivot.Parent then
+                r.fitBaseOffset=r.offset
+            else
+                r.offset=cosmeticFit.transform(r.offset,adj)
+            end
+            r.visual.CFrame=cosmeticFit.rigidWorld(r)
+        end
+    end
+end
 local function build(cat,name)
     clear(cat)
     local s=states[cat]
@@ -2014,7 +2190,11 @@ local function build(cat,name)
         for _,item in ipairs(items) do
             local entry=sourceFor(cat,item)
             if entry then
+                s.buildItem=item
+                local first=#s.records+1
                 if buildAccessory(entry.object,ch,cat) then count+=1 end
+                cosmeticFit.finish(cat,item,first)
+                s.buildItem=nil
             else missing+=1; s.missing[item]=true end
         end
         s.character=ch; s.rig=getRig()
@@ -2030,6 +2210,7 @@ local function build(cat,name)
     if cat=="Blades" or (cat=="Auras" and not auraFit.isBody(source.Name)) or cat=="ODM" or cat=="Canisters" then
         if not rig then return false,"Waiting for rig" end
     end
+    s.buildItem=name
     if cat=="Blades" then buildBlades(source,rig)
     elseif cat=="Auras" then
         if auraFit.isBody(source.Name) and not (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")) then return false,"Waiting for character" end
@@ -2037,14 +2218,16 @@ local function build(cat,name)
     elseif clothingCats[cat] then
         local animated=cat=="Outfits" and accessoryRig.animationData(source.Name)
             and source:FindFirstChildWhichIsA("AnimationController",true)
-        if animated and accessoryRig.root(source) and next(accessoryRig.mounts(source,ch,cat)) then
+        if animated and not cosmeticFit.keepFeet(source,cat) and accessoryRig.root(source) and next(accessoryRig.mounts(source,ch,cat)) then
             buildWings(source,ch,cat,true)
         else
             local count,covered=bodyGroups(source,ch,cat)
-            if count>0 then hideOutfit(ch,covered,cat) end
+            if count>0 then hideOutfit(ch,covered,cat,cosmeticFit.keepFeet(source,cat)) end
         end
     elseif cat=="ODM" or cat=="Canisters" then buildGear(source,rig,cat)
     else buildAccessory(source,ch,cat) end
+    cosmeticFit.finish(cat,name,1)
+    s.buildItem=nil
     if #s.records==0 then return false,"No compatible parts" end
     s.rig=rig
     s.character=ch
@@ -2231,7 +2414,7 @@ if savedPosition then
 end
 local title=text(panel,"TextLabel","AOT:R  /  COSMETIC LAB",UDim2.fromOffset(15,6),UDim2.new(1,-115,0,34))
 title.TextXAlignment=Enum.TextXAlignment.Left; title.TextSize=17; title.Active=true
-local sub=text(panel,"TextLabel","V6.6 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
+local sub=text(panel,"TextLabel","V6.7 | J: toggle | Settings > Contribute",UDim2.fromOffset(16,35),UDim2.new(1,-30,0,18),C.muted)
 sub.TextXAlignment=Enum.TextXAlignment.Left; sub.TextSize=11
 local minimize=text(panel,"TextButton","-",UDim2.new(1,-76,0,10),UDim2.fromOffset(30,30),C.text,C.tile)
 local close=text(panel,"TextButton","X",UDim2.new(1,-39,0,10),UDim2.fromOffset(28,30),C.text,C.tile)
@@ -2301,7 +2484,7 @@ local function signature(cat)
     return table.concat(items,"\n")
 end
 local function diagnostic()
-    print("===== COSMETIC LAB V6.6 DIAGNOSTIC =====")
+    print("===== COSMETIC LAB V6.7 DIAGNOSTIC =====")
     print("PlaceId",game.PlaceId)
     print("Embedded animation IDs: 44; named mount observations: 74 (180 attached-part keys)")
     for name,mode in pairs(wingPresets) do print("  WING PRESET",name,mode,"approximate") end
@@ -2331,6 +2514,13 @@ local function diagnostic()
     end
     for _,r in ipairs(states.Blades.records) do
         print("  BLADE",r.side,r.target.Name,"GRIP",r.gripMethod,"SIZE",r.visual.Size,"OFFSET",r.offset)
+    end
+    for _,cat in ipairs(categories) do
+        if cosmeticFit.supported[cat] then
+            for _,r in ipairs(states[cat].records) do
+                if r.fitName then print("  VISUAL FIT",cat,r.fitName,r.scaleFailed and "Scale unavailable" or "Applied",r.preservedFoot and "Preserved foot" or "") end
+            end
+        end
     end
     for _,r in ipairs(states.Auras.records) do
         print("  AURA",r.bodyAura and "Body volume" or "Blade","SIZE",r.visual.Size,"ATTACHED",r.target.Name)
@@ -2433,6 +2623,50 @@ function auraFit.controls()
         end
     end
     control("Reset aura adjustments ("..(body and "Body" or auraFit.side)..")",function() auraFit.reset(name); auraFit.rebuild(name) end)
+end
+function cosmeticFit.rebuild(cat)
+    local selection=states[cat].selected
+    if selection then apply(cat,selection) end
+    saveConfig(false)
+    refresh()
+end
+function cosmeticFit.controls(cat)
+    if not cosmeticFit.supported[cat] then return end
+    local selection=states[cat].selected
+    local items=cat=="Accessories" and accessoryList(selection) or (type(selection)=="string" and {selection} or {})
+    if #items==0 then return end
+    local name=cosmeticFit.focus[cat]
+    if not name or not table.find(items,name) then name=items[1]; cosmeticFit.focus[cat]=name end
+    control((cosmeticFit.expanded[cat] and "Hide" or "Show").." visual adjustments | "..name,function()
+        cosmeticFit.expanded[cat]=not cosmeticFit.expanded[cat]
+        list.CanvasPosition=Vector2.zero; refresh()
+    end,C.accent)
+    if not cosmeticFit.expanded[cat] then return end
+    if #items>1 then
+        control("Editing: "..name.." | next equipped item",function()
+            local i=table.find(items,name) or 1
+            cosmeticFit.focus[cat]=items[i%#items+1]
+            refresh()
+        end)
+    end
+    local v=cosmeticFit.get(cat,name)
+    for _,field in ipairs({{"scale","Scale"},{"x","Position X"},{"y","Position Y"},{"z","Position Z"},{"pitch","Rotation X"},{"yaw","Rotation Y"},{"roll","Rotation Z"}}) do
+        local key,label=field[1],field[2]
+        local row=frame(list,UDim2.new(),UDim2.new(1,-7,0,34),C.tile)
+        round(row,6); row.LayoutOrder=#list:GetChildren()
+        local unit=key=="scale" and "x" or ((key=="pitch" or key=="yaw" or key=="roll") and " deg" or "")
+        local caption=text(row,"TextLabel",label.."  "..string.format("%.2f",v[key])..unit,UDim2.fromOffset(6,0),UDim2.new(1,-82,1,0),C.text)
+        caption.TextXAlignment=Enum.TextXAlignment.Left; caption.TextSize=11; caption.TextWrapped=true
+        for i,sign in ipairs({-1,1}) do
+            local b=text(row,"TextButton",sign<0 and "-" or "+",UDim2.new(1,i==1 and -72 or -36,0,3),UDim2.fromOffset(31,28),C.text,C.bg)
+            b.TextSize=16
+            b.Activated:Connect(function() cosmeticFit.change(cat,name,key,sign); cosmeticFit.rebuild(cat) end)
+        end
+    end
+    control("Reset adjustments | "..name,function()
+        cosmeticFit.reset(cat,name)
+        cosmeticFit.rebuild(cat)
+    end)
 end
 local function loadSelection(selected,anchor)
     accessoryAnchor=table.find(anchors,anchor) and anchor or "Auto"
@@ -2801,6 +3035,7 @@ refresh=function()
     end
     if tab=="Blades" then bladeFit.controls() end
     if tab=="Auras" then auraFit.controls() end
+    if cosmeticFit.supported[tab] then cosmeticFit.controls(tab) end
     local items=names(tab)
     catalogSignature=table.concat(items,"\n")
     local q=search.Text:lower()
@@ -2903,7 +3138,7 @@ connect(RunService.PreSimulation,function()
                         r.track=nil
                         accessoryRig.restorePose(r)
                         r.mode="Static: original clip unavailable"
-                        warn("[V6.6 Original Animation]",r.sourceName,r.mode)
+                        warn("[V6.7 Original Animation]",r.sourceName,r.mode)
                     end
                 elseif not r.clipAttempted then
                     local valid=#r.posePairs>0 and #r.posePairs==#r.restJoints
@@ -2917,7 +3152,11 @@ connect(RunService.PreSimulation,function()
                         end
                     end
                     if valid then
-                        for _,pair in ipairs(r.posePairs) do pair.dst.Transform=pair.src.Transform end
+                        for _,pair in ipairs(r.posePairs) do
+                            local cf=pair.src.Transform
+                            local scale=r.cosmeticAdjustment and r.cosmeticAdjustment.scale or 1
+                            pair.dst.Transform=scale==1 and cf or CFrame.new(cf.Position*scale)*cf.Rotation
+                        end
                         r.mode="Observed original pose"
                     else
                         accessoryRig.restorePose(r)
@@ -2941,9 +3180,17 @@ connect(RunService.PreRender,function(dt)
                 if r.wingRig then
                     r.root.CFrame=wingWorld(r.target,r)
                     for _,m in ipairs(r.extraMounts or {}) do
-                        if m.root.Parent and m.target.Parent then m.root.CFrame=m.target.CFrame*m.offset end
+                        if m.root.Parent and m.target.Parent then
+                            local off=r.cosmeticAdjustment and cosmeticFit.transform(m.offset,r.cosmeticAdjustment) or m.offset
+                            m.root.CFrame=m.target.CFrame*off
+                        end
                     end
-                else r.visual.CFrame=r.target.CFrame*r.offset end
+                else r.visual.CFrame=cosmeticFit.rigidWorld(r) end
+                if r.preservedFoot then
+                    local ch=player.Character
+                    local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+                    r.visual.Transparency=(hum and hum.Health<=0) and 1 or 0
+                end
                 if r.follow then r.visual.Transparency=r.target.Transparency end
                 if cat=="Auras" then
                     auraAttack.fitCarrier(r)
@@ -2980,7 +3227,7 @@ connect(RunService.PreRender,function(dt)
         local learned=false
         if ch and settings.autoCapture then
             local ok,result=pcall(accessoryRig.capture,ch)
-            if ok then learned=result else warn("[V6.6 AutoCapture]",result) end
+            if ok then learned=result else warn("[V6.7 AutoCapture]",result) end
         end
         for _,cat in ipairs(categories) do
             local s=states[cat]
@@ -3033,7 +3280,7 @@ gui.Destroying:Connect(function()
     overlay:Destroy()
 end)
 
--- V6.6: optional local contributor. No HTTP, uploads, account identifiers,
+-- V6.7: optional local contributor. No HTTP, uploads, account identifiers,
 -- server IDs, player names, chat, inventory or third-party credentials.
 -- Inspect public cosmetic metadata only; voluntary manual submission.
 function contribution.scan()
