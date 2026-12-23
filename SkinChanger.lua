@@ -1,5 +1,5 @@
 -- ZeroXVN Hub | AOT:R V7.10 | cosmetics and optional titan-grab input.
--- V7.10 hotfix: synchronize blade/aura rebuilds and reconcile emitter visibility after temporary hand/skill swaps.
+-- V7.10 hotfix: rebuild weapon aura on visibility recovery, missing emitters and topology changes; refresh native trail binding.
 -- V7.10: English interface and Misc titan-grab key automation with a saved 1-20 keys/s slider.
 -- V7.10: four primary sections, responsive grouped categories and compact settings cards.
 -- V7.10: editable persistent loadout names, legacy migration and separate rename/save actions.
@@ -972,7 +972,7 @@ local hiddenOwners={}
 local function clear(cat) local s = states[cat] if cat=="Auras" and auraFit.restoreOriginal then auraFit.restoreOriginal() end for p in pairs(s.hidden) do local h=hiddenOwners[p] if h then
 h.owners[cat]=nil if next(h.owners)==nil then if p.Parent then pcall(function() p.LocalTransparencyModifier=h.original end) end hiddenOwners[p]=nil end end end for _,r in ipairs(s.records) do
 if r.track then pcall(function() r.track:Stop(0); r.track:Destroy() end) end pcall(function() r.visual:Destroy() end) end table.clear(s.hidden) table.clear(s.records) s.rig = nil s.character = nil s.missing=nil
-s.attackHands=nil s.visualByTarget=nil s.bladeTargets=nil s.buildItem=nil s.itemErrors=nil end
+s.attackHands=nil s.visualByTarget=nil s.bladeTargets=nil s.auraNeedsRebind=nil s.buildItem=nil s.itemErrors=nil end
 local function reset(cat) clear(cat) states[cat].selected = nil states[cat].retry=false states[cat].message = "Original restored" end
 local function hide(cat,p) local h = states[cat].hidden if not hiddenOwners[p] then hiddenOwners[p]={original=p.LocalTransparencyModifier,owners={}} end hiddenOwners[p].owners[cat]=true h[p]=true
 p.LocalTransparencyModifier = 1 end
@@ -1586,7 +1586,8 @@ function auraFit.syncOriginal(now) local state=states.Auras if not settings.hide
 if next(auraFit.originals) then auraFit.restoreOriginal() end return end local rig=getRig() if not rig then auraFit.restoreOriginal(); return end if now>=auraFit.nextOriginalScan then
 auraFit.nextOriginalScan=now+.35 local wanted={} for _,side in ipairs({"Left","Right"}) do local model=bladeFit.liveHand(rig,side) if model then local native=auraAttack.findNative(model) local replaceNative=false
 for _,group in ipairs(state.attackHands or {}) do if group.hand==model and group.trail.Parent and settings.attackAuraEffects then replaceNative=true; break end end
-for _,obj in ipairs(model:GetDescendants()) do if auraFit.isBladeVfx(obj,model,native,replaceNative) then wanted[obj]=true end end end end for obj,entry in pairs(auraFit.originals) do
+local covered=false for _,record in ipairs(state.records) do if not record.bodyAura and record.visual.Parent and record.target:IsDescendantOf(model) and auraFit.weaponVisible(record.target) then covered=true; break end end
+if covered then for _,obj in ipairs(model:GetDescendants()) do if auraFit.isBladeVfx(obj,model,native,replaceNative) then wanted[obj]=true end end end end end for obj,entry in pairs(auraFit.originals) do
 if not wanted[obj] then auraFit.restoreOne(obj,entry) end end for obj in pairs(wanted) do if not auraFit.originals[obj] then local ok,value=pcall(function() return obj.Transparency end)
 if ok then auraFit.originals[obj]={original=value} end end end end for obj,entry in pairs(auraFit.originals) do if obj.Parent then pcall(function() local current=obj.Transparency
 if not auraFit.fullyHidden(current) then entry.original=current obj.Transparency=auraFit.invisible end end) else auraFit.originals[obj]=nil end end end
@@ -1597,8 +1598,7 @@ else count=count*visible.auraAdjustment.rate end count=math.min(remaining,math.c
 function auraAttack.update(now) local groups=states.Auras.attackHands if not groups then return end
 local named=settings.attackAuraFallback and settings.attackAuraEffects and auraAttack.namedAnimation(now) local fallback=settings.attackAuraFallback and (named or now<auraAttack.inputUntil)
 for _,group in ipairs(groups) do if group.carrier.Parent and group.trail.Parent then local visible=auraAttack.visibleRecord(group)
-if not group.native or not group.native.Parent or not group.native:IsDescendantOf(group.hand) then if now>=group.nextFind then group.native=auraAttack.findNative(group.hand); group.nextFind=now+.5 end
-end local native=group.native local nativeActive=native and native.Parent and native.Enabled==true if group.bladeMap~=states.Blades.visualByTarget then group.trail:Clear()
+if now>=group.nextFind then group.native=auraAttack.findNative(group.hand); group.nextFind=now+.5 end local native=group.native local nativeActive=native and native.Parent and native.Enabled==true if group.bladeMap~=states.Blades.visualByTarget then group.trail:Clear()
 group.bladeMap=states.Blades.visualByTarget group.active=false end local fitted=visible~=nil and auraAttack.endpoints(group,visible)
 local active=settings.attackAuraEffects and fitted and (nativeActive or fallback) or false if active and not group.active then auraAttack.burst(group,visible,now) end
 if group.trail.Enabled~=active then group.trail.Enabled=active end if not fitted or not settings.attackAuraEffects then
@@ -3208,7 +3208,13 @@ if m.root.Parent and m.target.Parent then local off=r.cosmeticAdjustment and cos
 elseif cat~="Auras" then r.visual.CFrame=cosmeticFit.rigidWorld(r) end if r.preservedFoot then local ch=player.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid")
 r.visual.Transparency=(hum and hum.Health<=0) and 1 or 0 end if r.follow then r.visual.Transparency=r.target.Transparency end if cat=="Auras" then auraAttack.fitCarrier(r)
 local visible=auraFit.weaponVisible(r.target) if r.bodyAura then local ch=player.Character local hum=ch and ch:FindFirstChildOfClass("Humanoid")
-visible=ch~=nil and r.target:IsDescendantOf(ch) and (not hum or hum.Health>0) end r.visible=visible
+visible=ch~=nil and r.target:IsDescendantOf(ch) and (not hum or hum.Health>0) end if not r.bodyAura then
+ if r.visible==false and visible then s.auraNeedsRebind=true end
+ for _,binding in ipairs(r.auraBindings or {}) do
+  if not binding.emitter.Parent or not binding.emitter:IsDescendantOf(r.visual) then s.auraNeedsRebind=true; break end
+ end
+end
+r.visible=visible
 for _,e in ipairs(r.idleEmitters or {}) do if e.Parent and e.Enabled~=visible then e.Enabled=visible end end end elseif r.visual.Parent then if r.wingRig then
 for _,p in ipairs(parts(r.visual)) do p.LocalTransparencyModifier=1 end else r.visual.Transparency=1 end if cat=="Auras" then r.visible=false
 for _,e in ipairs(r.idleEmitters or {}) do if e.Parent then e.Enabled=false end end end end end for p in pairs(s.hidden) do if p.Parent then p.LocalTransparencyModifier=1 end end end
@@ -3218,7 +3224,7 @@ local rootChanged=currentRoot~=locationState.lastRoot
 locationState.lastRoot=currentRoot
 local learned=false if currentRoot and ch and settings.autoCapture then
 local ok,result=pcall(accessoryRig.capture,ch) if ok then learned=result else warn("[V7.10 AutoCapture]",result) end end for _,cat in ipairs(categories) do local s=states[cat] if s.selected then
-local stale=rootChanged or s.character~=ch or s.rig~=rig or (s.retry==true and os.clock()>=(s.retryAt or 0))
+local stale=rootChanged or s.character~=ch or s.rig~=rig or (s.retry==true and os.clock()>=(s.retryAt or 0)) or (cat=="Auras" and s.auraNeedsRebind==true)
 if not stale then for _,r in ipairs(s.records) do if not r.target.Parent or not r.visual.Parent or not ch or not r.target:IsDescendantOf(ch) then stale=true; break end end end
 if not stale and rig and (cat=="Blades" or (cat=="Auras" and not auraFit.isBody(s.selected))) then
  stale=bladeFit.targetsChanged(s.bladeTargets,bladeFit.snapshot(rig))
