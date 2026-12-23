@@ -27,8 +27,8 @@ REPORTS = {
 BODY = {"Head", "Torso", "UpperTorso", "LowerTorso", "HumanoidRootPart", "LeftHand", "RightHand",
         "LeftFoot", "RightFoot", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
         "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}
-CATEGORIES = {"Accessories", "Cloaks", "Outfits", "Shirts", "Pants", "Ambiguous"}
-JOINTS = {"Weld", "Motor6D", "ManualWeld", "WeldConstraint", "RigidConstraint", "Motor"}
+CATEGORIES = {"Blades", "Accessories", "Cloaks", "Outfits", "Shirts", "Pants", "Ambiguous"}
+JOINTS = {"Template", "Weld", "Motor6D", "ManualWeld", "WeldConstraint", "RigidConstraint", "Motor"}
 MAX_BYTES = 4_000_000
 MAX_ROWS = 10_000
 PRIORITIES = {"Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4", "Unknown"}
@@ -105,7 +105,7 @@ def normalize_mount(row):
         "jointClass": row["jointClass"], "jointName": row["jointClass"],
         "bodyIsPart0": row.get("bodyIsPart0") is True,
         "evidence": "Observed joint rest transform" if row.get("evidence") == "Observed joint rest transform"
-                    else "Active joint; stable body-relative transform",
+                    else ("Template hand-relative transform" if row["category"] == "Blades" and row.get("evidence") == "Template hand-relative transform" else "Active joint; stable body-relative transform"),
     }
     for field in ("c0", "c1", "bindCF", "modelRootCF"):
         if field in row:
